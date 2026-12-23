@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.chenhunghan/hsl-mcp-app",
+  "title": "HSL journeys in Helsinki (unofficial, self-hosted)",
+  "description": "Unofficial: HSL journeys, departures and disruptions in the Helsinki region. You run it yourself.",
+  "repository": {
+    "url": "https://github.com/chenhunghan/hsl-mcp-app",
+    "source": "github"
+  },
+  "websiteUrl": "https://github.com/chenhunghan/hsl-mcp-app#readme",
+  "version": "0.1.0"
+}

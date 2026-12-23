@@ -1,6 +1,6 @@
-# hsl-mcp-app
+# hsl-mcp-app: an MCP server for public transport in Helsinki (HSL)
 
-Ask your own AI assistant how to get around in the Helsinki region, and get the answer that HSL's Journey Planner would give:
+Ask Claude, ChatGPT, Muse or another AI assistant how to get around in the Helsinki region, and get the answer that HSL's Journey Planner would give. For example:
 
 - How do I get to the airport by half past eight tomorrow?
 - When does the next 550 leave from Itäkeskus?
@@ -10,6 +10,8 @@ Ask your own AI assistant how to get around in the Helsinki region, and get the 
 Assistants often answer such questions from memory. They name lines that have changed, a stop with a similar name, or yesterday's timetable. This program gives them one place to ask, each time: the same open route planner that HSL's own Journey Planner uses. Your assistant gets a few journeys with lines, directions, stops, times, tickets and disruptions, and a link that opens the same search in HSL's Journey Planner, so that you can check it.
 
 > **Unofficial.** It isn't made by, connected to or approved by HSL (Helsinki Region Transport) or Digitransit. It uses the open data that [Digitransit](https://digitransit.fi/en/developers/) offers to everyone.
+
+**Suomeksi:** Kysy tekoälyavustajaltasi, kuten ChatGPT:ltä tai Claudelta, miten pääset perille Helsingin seudulla, milloin seuraava bussi, juna tai ratikka lähtee ja onko liikenteessä häiriöitä. Reitit tulevat samasta avoimesta palvelusta, jota HSL:n Reittiopas käyttää, ja tarvitset siihen oman maksuttoman avaimen. Palvelin on maksuton, ja otat sen itse käyttöön omalla Cloudflare-tililläsi tai tietokoneellasi. Epävirallinen: se ei ole HSL:n eikä Digitransitin tekemä tai hyväksymä. Se on uusi, eikä kaikkea ole vielä kokeiltu. Ohjeet ovat englanniksi.
 
 It works for Helsinki, Espoo, Vantaa, Kauniainen, Kerava, Kirkkonummi, Siuntio, Sipoo and Tuusula. When a place is outside, it says so.
 
@@ -115,6 +117,20 @@ Details: [SECURITY.md](SECURITY.md).
 - **You forgot your PIN**: in Cloudflare, open your Worker, then *Settings* → *Variables and Secrets*, and change `OWNER_PIN`.
 
 Never put your key in a public issue.
+
+## Questions and answers
+
+### Is there an MCP server for HSL?
+
+This is one, unofficial. It asks the open route planner that HSL's Journey Planner uses, with [your own free key from Digitransit](#two-ways-to-run-it).
+
+### How do I ask Claude or ChatGPT for a route in Helsinki?
+
+Set this server up, add it to your assistant, and ask *"How do I get to the airport by half past eight tomorrow?"*. Claude Desktop and Claude Code can use it [on your own computer](#on-your-own-computer). ChatGPT, Muse, and Claude on the web or your phone need it [on Cloudflare](#on-cloudflare).
+
+### What does it cost?
+
+The server is free and open source, the key is free, and Cloudflare's free plan is enough. Whether your assistant's plan lets you add your own MCP server is up to the company behind it.
 
 ## Development
 
