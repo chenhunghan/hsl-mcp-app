@@ -128,6 +128,17 @@ describe("the same as on a person's own computer", () => {
     expect(asked(there.fake)).toEqual(asked(here.fake));
   }, 120_000);
 
+  test("with the newest protocol, and with the one that most assistants still speak", async () => {
+    const [here, there] = [await computer(), await server()];
+    await there.putInKey();
+    for (const [mode, version] of [["auto", "2026-07-28"], ["legacy", "2025-11-25"]] as const) {
+      for (const client of [await here.assistant({ versionNegotiation: { mode } }), await there.assistant(undefined, { versionNegotiation: { mode } })]) {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        expect(await call(client, "hsl_disruptions")).toContain("tells of no disruptions");
+      }
+    }
+  });
+
   test("without a key: an address for any device, and no way around the PIN", async () => {
     const at = await server();
     const client = await at.assistant();
