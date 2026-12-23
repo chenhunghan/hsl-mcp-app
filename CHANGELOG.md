@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.1.0...hsl-mcp-app-v0.1.1) (2026-12-23)
+
+
+### Documentation
+
+* make the project easier to find, and list releases in the MCP registry ([#2](https://github.com/chenhunghan/hsl-mcp-app/issues/2)) ([b1c0f80](https://github.com/chenhunghan/hsl-mcp-app/commit/b1c0f80ada137e33e591a149129455d696ffb3f5))
+
 ## 0.1.0 (2026-12-23)
 
 

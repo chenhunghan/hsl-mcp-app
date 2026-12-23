@@ -1,6 +1,6 @@
 {
   "name": "hsl-mcp-app",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "MCP server for public transport in Helsinki: ask Claude, ChatGPT or another AI assistant for HSL journeys, departures and disruptions, from the route planner that HSL's Journey Planner uses. Runs on your own computer or your own Cloudflare Worker. Not made by HSL or Digitransit.",
   "keywords": [
