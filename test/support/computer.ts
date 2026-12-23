@@ -2,7 +2,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { Client } from "@modelcontextprotocol/client";
+import { Client, type ClientOptions } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { openStore } from "../../src/files.js";
 import { FakeDigitransit, KEY } from "../emulator/digitransit.js";
@@ -56,8 +56,8 @@ export async function computer({ key = KEY }: { key?: string | undefined } = {})
         child.once("close", (code) => done({ code, stdout, stderr }));
         child.stdin.end(typed);
       }),
-    async assistant(): Promise<Client> {
-      const client = new Client({ name: "test", version: "1" });
+    async assistant(options?: ClientOptions): Promise<Client> {
+      const client = new Client({ name: "test", version: "1" }, options);
       await client.connect(new StdioClientTransport({ command: process.execPath, args: [COMMAND], env, stderr: "pipe" }));
       later(() => client.close().catch(() => undefined));
       return client;

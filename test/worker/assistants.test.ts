@@ -55,6 +55,16 @@ describe("connecting", () => {
     expect([await status(gone), await status(other)]).toEqual([[401, 400], [200, 200]]);
   });
 
+  test("behind the sign-in, the object gets every Mcp- header, but no token and no cookie", async () => {
+    const at = await server({ tells: true });
+    const { access_token } = await at.connect();
+    const res = await mcp(at.origin, { Authorization: `Bearer ${access_token}`, Cookie: "a=b", "X-Connected": "made-up", "X-Other": "1", "Last-Event-ID": "1", "MCP-Protocol-Version": "2025-11-25", "Mcp-Method": "tools/list", "Mcp-Not-Yet-Known": "1" });
+    expect(res.status).toBe(200);
+    const got = JSON.parse(res.headers.get("X-Got")!) as Record<string, string>;
+    for (const name of ["authorization", "cookie"]) expect(got).not.toHaveProperty(name);
+    expect(got).toEqual({ accept: "application/json, text/event-stream", "content-type": "application/json", "content-length": expect.any(String), "last-event-id": "1", "mcp-protocol-version": "2025-11-25", "mcp-method": "tools/list", "mcp-not-yet-known": "1", "x-connected": access_token.split(":")[1] });
+  });
+
   test("few apps can register, and errors lead only to addresses that are known", async () => {
     const at = await server();
     for (let i = 0; i < 5; i++) await at.register();
@@ -127,6 +137,17 @@ describe("the same as on a person's own computer", () => {
     const asked = (fake: typeof there.fake) => fake.heard.map((h) => `${h.method} ${h.path}?${h.query} ${JSON.stringify(h.variables)} ${["user-agent", "accept", "accept-language", "content-type", "digitransit-subscription-key"].map((n) => h.headers[n] ?? "-").join(" ")}`);
     expect(asked(there.fake)).toEqual(asked(here.fake));
   }, 120_000);
+
+  test("with the newest protocol, and with the one that most assistants still speak", async () => {
+    const [here, there] = [await computer(), await server()];
+    await there.putInKey();
+    for (const [mode, version] of [["auto", "2026-07-28"], ["legacy", "2025-11-25"]] as const) {
+      for (const client of [await here.assistant({ versionNegotiation: { mode } }), await there.assistant(undefined, { versionNegotiation: { mode } })]) {
+        expect(client.getNegotiatedProtocolVersion()).toBe(version);
+        expect(await call(client, "hsl_disruptions")).toContain("tells of no disruptions");
+      }
+    }
+  });
 
   test("without a key: an address for any device, and no way around the PIN", async () => {
     const at = await server();

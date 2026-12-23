@@ -1,6 +1,4 @@
 /** The whole way in a real browser, as a person goes it. Each page is checked against WCAG 2.2 AA, and on a narrow screen. */
-import { readFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { Keeping } from "../../src/keeping.js";
@@ -10,15 +8,13 @@ import { PORTAL } from "../../src/pages.js";
 import { send } from "../../src/digitransit/http.js";
 import { WORDS } from "../../src/worker/words.js";
 import { KEY } from "../emulator/digitransit.js";
+import { OFFLINE, presses, wcagProblems } from "../support/browser.js";
 import { call } from "../support/computer.js";
 import { PIN, server } from "../support/server.js";
-import { later, parts } from "../support/setup.js";
-
-const AXE = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+import { later, parts, until } from "../support/setup.js";
 
 let browser: Browser;
-// It finds no other computer than this one, whatever a page or a test does: Playwright lets redirects past its routes
-beforeAll(async () => void (browser = await chromium.launch({ args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1"] })));
+beforeAll(async () => void (browser = await chromium.launch(OFFLINE)));
 afterAll(() => browser?.close());
 
 async function person(options: BrowserContextOptions) {
@@ -31,12 +27,7 @@ async function person(options: BrowserContextOptions) {
   /** On the page with this heading, which everyone can use */
   const on = async (page: Page, title: string) => {
     await page.getByRole("heading", { level: 1, name: title, exact: true }).waitFor();
-    // Evaluated by the test, so the page's CSP doesn't hold it back
-    await page.evaluate(AXE);
-    const problems = await page.evaluate(async () => {
-      const { axe, document } = globalThis as unknown as { document: unknown; axe: { run(d: unknown, o: object): Promise<{ violations: { id: string; nodes: { html: string }[] }[] }> } };
-      return (await axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] })).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`);
-    });
+    const problems = await wcagProblems(page);
     const size = page.viewportSize()!;
     await page.setViewportSize({ width: 320, height: 640 });
     const wide = (await page.evaluate("document.documentElement.scrollWidth")) as number;
@@ -142,6 +133,44 @@ test.each([
   await on(page, w.settings);
   await page.getByRole("link", { name: w.assistants }).click();
   await on(page, w.whoCan);
+  expect(errors).toEqual([]);
+});
+
+test.each([["fi", "fi-FI"], ["en", "en-GB"]] as const)("sees at once that Digitransit is being asked, and that once, in %s", async (language, locale) => {
+  const [w, s] = [WORDS[language], SHARED[language]];
+  const at = await server();
+  const { page, on, errors } = await person({ locale });
+  const pressed = await presses(page);
+  /** Presses the button twice, and Enter, while Digitransit doesn't answer yet */
+  const threeTimes = async (button: string, shows: string) => {
+    const { x, y } = (await page.getByRole("button", { name: button, exact: true }).boundingBox())!;
+    let release = () => {};
+    const held = new Promise<undefined>((done) => (release = () => done(undefined)));
+    at.fake.instead = () => held;
+    at.fake.heard = [];
+    pressed.length = 0;
+    for (let i = 0; i < 2; i++) await page.mouse.click(x + 9, y + 9);
+    await page.keyboard.press("Enter");
+    await until("three presses", () => pressed.length === 3);
+    expect(pressed).toEqual([false, true, true].map((ignored) => ({ ignored, shows, says: shows })));
+    await until("Digitransit to be asked", () => at.fake.heard.length > 0);
+    release();
+  };
+
+  await page.goto(`${at.origin}/settings?show=key&step=5`);
+  await page.getByLabel(w.pin).fill(PIN);
+  await page.keyboard.press("Enter");
+  await page.getByLabel(s.yourKey).fill(KEY);
+  await threeTimes(s.checkKey, s.checkingKey);
+  await on(page, s.keyDone);
+  // Two questions for one check, one for each of its interfaces
+  expect(at.fake.heard).toHaveLength(2);
+
+  await page.getByRole("link", { name: s.saveHome }).click();
+  await page.getByRole("button", { name: s.usual[0]! }).click();
+  await page.getByLabel(s.address).fill("Mannerheimintie 10, Helsinki");
+  await threeTimes(s.next, s.searching);
+  await on(page, s.isItThis);
   expect(errors).toEqual([]);
 });
 
