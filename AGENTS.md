@@ -52,6 +52,11 @@ Still a guess, until the probe has asked: the places in `hubs.ts` other than tho
 
 After a new run of the probe, keep what it printed in `test/emulator` (it holds no key), correct the imitation until it answers the same, and only then the program.
 
+## To be found
+
+- `server.json` is the entry in the official MCP registry, which other lists copy. The job `registry` in the release workflow sends it at each release (GitHub's sign-in, no token). It leads only to the README: the program isn't on npm, and an address in it would look like a hosted server.
+- `glama.json` lets the owner claim the Glama listing. The README's first lines and questions use the words people search for. Claim nothing there that isn't true.
+
 ## Work
 
 - `npm run check`, `npm test`, `npm run build:local`, `npm run build:check` (the Worker's bundle and its size). `npx playwright install chromium` once.
