@@ -13,8 +13,9 @@ const STOP = "gtfsId name code platformCode zoneId parentStation { gtfsId name }
 const Stop = z.object({ gtfsId: z.string(), name: z.string(), code: text, platformCode: text, zoneId: text, parentStation: z.object({ gtfsId: z.string(), name: z.string() }).nullish() });
 export type StopInfo = z.infer<typeof Stop>;
 
-const ALERT = "id alertHeaderText alertDescriptionText alertSeverityLevel alertEffect effectiveStartDate effectiveEndDate";
-const Alert = z.object({ id: z.string(), alertHeaderText: text, alertDescriptionText: text, alertSeverityLevel: text, alertEffect: text, effectiveStartDate: z.number().nullish(), effectiveEndDate: z.number().nullish() });
+/** When a text doesn't exist in the language asked for, it comes in another one without a word about it. With all three asked for, it shows: then two of them are the same */
+const ALERT = `id alertSeverityLevel alertEffect effectiveStartDate effectiveEndDate ${["fi", "sv", "en"].map((l) => `${l}Title: alertHeaderText(language: "${l}") ${l}Text: alertDescriptionText(language: "${l}")`).join(" ")}`;
+const Alert = z.object({ id: z.string(), alertSeverityLevel: text, alertEffect: text, effectiveStartDate: z.number().nullish(), effectiveEndDate: z.number().nullish(), fiTitle: text, fiText: text, svTitle: text, svText: text, enTitle: text, enText: text });
 export type AlertInfo = z.infer<typeof Alert>;
 
 const TIME = "{ scheduledTime estimated { time } }";

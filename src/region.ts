@@ -17,6 +17,11 @@ export const REGION = `HSL's region (${TOWNS.map(([name]) => name).join(", ")})`
 /** Fintraffic's journey planner for all of Finland */
 export const ELSEWHERE = "For the rest of Finland there's https://matka.fintraffic.fi";
 
+/** Towns that people travel to from here, outside the region. The place search gives streets and shops in the region for them, and is sure of it. Finnish and Swedish */
+export const FAR = new Set(
+  "tampere tammerfors turku abo lahti lahtis oulu uleaborg jyvaskyla kuopio porvoo borga hyvinkaa hyvinge jarvenpaa traskanda lohja lojo hameenlinna tavastehus riihimaki nurmijarvi mantsala loviisa lovisa karkkila hanko hango raasepori raseborg tammisaari ekenas kotka kouvola lappeenranta villmanstrand imatra mikkeli savonlinna joensuu pori bjorneborg rauma vaasa vasa seinajoki kokkola rovaniemi salo inkoo inga vihti vichtis tallinn tallinna stockholm tukholma".split(" "),
+);
+
 /** Around all of them, roughly and a little too wide: the municipality's name decides at the edges. Longitude, latitude */
 export const AROUND: [lon: number, lat: number][] = [
   [25.56, 60.27],

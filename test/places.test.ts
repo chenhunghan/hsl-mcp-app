@@ -1,0 +1,138 @@
+/** The wrong place: which one is taken for a person's words, and when it asks instead. */
+import { expect, test } from "vitest";
+import { Tell } from "../src/tell.js";
+import { isAround } from "../src/region.js";
+import { parts } from "./support/setup.js";
+
+async function finder() {
+  const all = await parts();
+  const find = async (text: string, language: "fi" | "sv" | "en" = "en") => {
+    const found = await all.places.find(text, language);
+    return "place" in found ? { is: found.place.label, stop: found.place.stop, kind: found.place.kind, notes: found.notes } : { why: found.why, choices: found.choices.map((c) => c.label) };
+  };
+  const refusal = (text: string) =>
+    all.places.find(text, "en").then(
+      (found) => expect.unreachable(JSON.stringify(found)),
+      (err: unknown) => (err instanceof Tell ? err.message : expect.unreachable(String(err))),
+    );
+  return { ...all, find, refusal };
+}
+
+test("a station is found by any of its names", async () => {
+  const { find } = await finder();
+  // Station, stops and other things have the name, and all are at one place
+  expect(await find("Kamppi")).toEqual({ is: "Kampin metroasema, Helsinki", stop: "HSL:1000102", kind: "station", notes: [] });
+  expect(await find("kampin metroasema")).toMatchObject({ stop: "HSL:1000102" });
+  expect(await find("Aalto-yliopisto")).toMatchObject({ is: "Aalto-yliopiston metroasema, Espoo", stop: "HSL:2000102" });
+  // Without dots, a restaurant called Intiakeskus comes first
+  expect(await find("Itakeskus")).toMatchObject({ is: "Itäkeskuksen metroasema, Helsinki", stop: "HSL:1000111" });
+  expect(await find("Itäkeskus metro station")).toMatchObject({ stop: "HSL:1000111" });
+  expect(await find("Itäkeskus (M)")).toMatchObject({ stop: "HSL:1000111" });
+  expect(await find("Kamppi (lähiliikenneterminaali)")).toMatchObject({ stop: "HSL:1000001" });
+  // An answer's own words
+  expect(await find("Kampin metroasema, Helsinki (station)")).toMatchObject({ stop: "HSL:1000102" });
+  expect(await find("Päärautatieasema, Helsinki (Helsinki Central Station) (station)")).toMatchObject({ stop: "HSL:1000201" });
+  expect(await find("Pasila railway station, Helsinki")).toMatchObject({ is: "Pasilan asema, Helsinki" });
+});
+
+test("English names that HSL's search doesn't know, with the Finnish one from the signs", async () => {
+  const { find, places } = await finder();
+  // Asked that way, the search gives a restaurant and a dance school
+  expect(await find("Helsinki Central Station")).toMatchObject({ is: "Päärautatieasema, Helsinki (Helsinki Central Station)", stop: "HSL:1000201" });
+  expect(await find("Helsinki Airport")).toMatchObject({ is: "Lentoaseman asema, Vantaa (Helsinki Airport)", kind: "station" });
+  expect(await find("Aalto University")).toMatchObject({ is: "Aalto-yliopiston metroasema, Espoo (Aalto University)" });
+  expect(await find("Market Square")).toMatchObject({ is: "Kauppatori, Kaartinkaupunki, Helsinki (Market Square)" });
+  // The stops that the search gives for it are the trains' at the central station
+  const board = await places.find("Helsinki Airport", "en", true);
+  expect(board).toMatchObject({ place: { kind: "station", label: expect.stringContaining("Lentoaseman asema") } });
+});
+
+test("a Swedish name is answered with the one on the signs, and in Swedish to somebody who speaks it", async () => {
+  const { find } = await finder();
+  expect(await find("Järnvägstorget")).toMatchObject({ is: "Rautatientori, Helsinki", stop: "HSL:1000003" });
+  expect(await find("Järnvägstorget", "sv")).toMatchObject({ is: "Järnvägstorget, Helsingfors", stop: "HSL:1000003" });
+  expect(await find("Centralstationen", "sv")).toMatchObject({ is: "Centralstationen, Helsingfors", stop: "HSL:1000201" });
+});
+
+test("a place that only looks like the one asked for is never taken", async () => {
+  const { find, refusal, fake } = await finder();
+  // The search gives Tampajanrinne in Kirkkonummi for it, and is 0.857 sure
+  expect(await refusal("Tampere")).toContain('"Tampere" is outside HSL\'s region (Helsinki, Espoo');
+  expect(await refusal("rautatieasema, Tampere")).toContain("https://matka.fintraffic.fi");
+  // Known without asking anybody
+  expect(fake.heard).toHaveLength(0);
+  // Not a town that's known here, so all of Finland is asked
+  expect(await refusal("Särkänniemi")).toContain('"Särkänniemi" is Särkänniemi, Tampere, outside HSL\'s region');
+  expect(fake.heard.at(-1)!.query.has("boundary.polygon")).toBe(false);
+  // Misspelt: what looks like it is offered, not taken. What doesn't isn't even offered
+  expect(await find("Kampppi")).toEqual({ why: "Nothing has this name. These only look like it", choices: ["Kamppi, Helsinki"] });
+  expect(await refusal("Xyzzy")).toContain('Nothing called "Xyzzy" was found');
+  // A name that's in the region too is that one
+  expect(await find("Puistola")).toMatchObject({ is: "Puistola, Tapulikaupunki, Helsinki" });
+});
+
+test("several with one name: the person chooses, and the choice can be given back", async () => {
+  const { find, places } = await finder();
+  expect(await find("Asematie 1")).toEqual({ why: "Several places have this name", choices: ["Asematie 1, Kauniainen", "Asematie 1, Vantaa"] });
+  expect(await find("Asematie 1, Vantaa")).toMatchObject({ is: "Asematie 1, Vantaa" });
+  expect(await find("Asematie 1, 02700 Kauniainen")).toMatchObject({ is: "Asematie 1, Kauniainen" });
+  expect(await find("Asematie 1, 01300")).toMatchObject({ is: "Asematie 1, Vantaa" });
+  expect(await find("Stationsvägen 1, Grankulla").catch((e: Error) => e.message)).toBeTruthy();
+  const { refOf } = await import("../src/places.js");
+  const unclear = await places.find("Asematie 1", "en");
+  if (!("choices" in unclear)) return expect.unreachable();
+  expect(await places.find(refOf(unclear.choices[1]!), "en")).toMatchObject({ place: { label: "Asematie 1, Vantaa", lat: 60.2924, lon: 25.0428 } });
+  // A whole town is no place to go to
+  expect(await find("Helsinki")).toMatchObject({ why: expect.stringContaining("whole town"), choices: ["Päärautatieasema, Helsinki (Helsinki Central Station)"] });
+});
+
+test("addresses: that house, and no number that nobody said", async () => {
+  const { find, fake } = await finder();
+  expect(await find("Mannerheimintie 10, 00100 Helsinki")).toEqual({ is: "Mannerheimintie 10, Helsinki", stop: undefined, kind: "address", notes: [] });
+  // Which flat it is stays here
+  expect(await find("Runeberginkatu 50 B 24, Helsinki, Finland")).toMatchObject({ is: "Runeberginkatu 50, Etu-Töölö, Helsinki" });
+  expect(fake.heard.at(-1)!.query.get("text")).toBe("Runeberginkatu 50, Helsinki");
+  expect(await find("Runeberginkatu")).toMatchObject({ why: expect.stringContaining("house number is missing") });
+  expect(await find("Mannerheimintie")).toMatchObject({ kind: "street", notes: [expect.stringContaining("No house number")] });
+  expect(await find("Mannerheimintie 999")).toMatchObject({ why: expect.stringContaining("Nothing has this name") });
+  expect(await find("Oodi")).toMatchObject({ is: expect.stringContaining("Oodi"), notes: [expect.stringContaining('Nothing is called exactly "Oodi"')] });
+});
+
+test("a stop by its code or id, and coordinates", async () => {
+  const { find, refusal, places } = await finder();
+  expect(await find("H0017")).toMatchObject({ is: "Kamppi, Helsinki", stop: "HSL:1040601", kind: "stop" });
+  expect(await find("h 1309")).toMatchObject({ is: "Töölöntori, Helsinki", stop: "HSL:1140127" });
+  // Its neighbours in the search have codes that only look like it
+  expect(await refusal("H9999")).toContain("There's no stop with the code H9999");
+  expect(await find("HSL:1000102")).toMatchObject({ is: "Kampin metroasema", kind: "station" });
+  expect(await refusal("HSL:1")).toContain("no stop or station with the id HSL:1");
+  expect(await find("60.169, 24.9317")).toMatchObject({ is: "60.169,24.9317, near Kampinkuja 1, Helsinki" });
+  expect(await refusal("24.9317, 60.169")).toContain("Give latitude first: 60.169,24.9317");
+  expect(await refusal("61.4981,23.7731")).toContain("outside HSL's region");
+  expect(isAround(60.4, 25.65)).toBe(false);
+  // For departures the stops count, not the square between them
+  expect(await places.find("Töölöntori", "en")).toMatchObject({ place: { kind: "street" }, notes: [] });
+  expect(await places.find("Töölöntori", "en", true)).toMatchObject({ place: { kind: "stop" } });
+});
+
+test("saved places go by the person's name, in any of three languages, and nobody is asked", async () => {
+  const { find, refusal, store, fake } = await finder();
+  expect(await refusal("home")).toContain('No place is saved for "home". Ask the person for the address');
+  store.addPlace({ name: "Koti", address: "Runeberginkatu 50, Helsinki", lat: 60.1804, lon: 24.9218 });
+  store.addPlace({ name: "Mummola", address: "Asematie 1, Vantaa", lat: 60.2924, lon: 25.0428 });
+  for (const said of ["Koti", "home", "my home", "hem", "HOME"]) expect(await find(said)).toMatchObject({ is: "Koti", kind: "saved" });
+  expect(await find("mummola")).toMatchObject({ is: "Mummola" });
+  expect(await refusal("the office")).toContain("Saved: Koti, Mummola");
+  expect(fake.heard).toHaveLength(0);
+});
+
+test("the same name again within a day asks nobody", async () => {
+  const { find, fake, time } = await finder();
+  await find("Kamppi");
+  const asked = fake.heard.length;
+  await find("Kamppi");
+  expect(fake.heard).toHaveLength(asked);
+  time.now += 25 * 3_600_000;
+  await find("Kamppi");
+  expect(fake.heard).toHaveLength(2 * asked);
+});

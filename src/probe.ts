@@ -8,8 +8,10 @@ import { addressAt, type Hit, searchPlaces, searchStops } from "./digitransit/ge
 import { cancelled, plan, type Point, type Trip } from "./digitransit/planner.js";
 import { ALERTS, DEPARTURES, DEPARTURES_BY_LINE, type DepartureInfo, HELLO, type ItineraryInfo, type LegInfo, STOP_BY_ID, STOPS_NEAR } from "./digitransit/queries.js";
 import type { Send } from "./digitransit/send.js";
+import { HUBS } from "./hubs.js";
 import { journeyPlannerLink } from "./link.js";
-import { Unexpected } from "./tell.js";
+import { inWords as placeInWords, Places } from "./places.js";
+import { Tell, Unexpected } from "./tell.js";
 import { clock, dateOf, dayAndClock, readWhen } from "./time.js";
 
 const KAMPPI: Point = { label: "Kamppi, Helsinki", lat: 60.169, lon: 24.9317 };
@@ -115,10 +117,23 @@ export async function probe(key: string, send: Send, out: (line: string) => void
   if (from.stop) {
     await step(`What ${from.stop} is`, async () => {
       const { stop, station } = await client.graph(STOP_BY_ID, { id: from.stop });
-      print(`  as a stop: ${stop ? `${stop.name} ${stop.code ?? ""}` : "none"}; as a station: ${station ? `${station.name} ${station.code ?? ""}` : "none"}`);
+      print(`  as a stop: ${stop ? `${stop.name} ${stop.code ?? ""}`.trim() : "none"}; as a station: ${station ? `${station.name} ${station.code ?? ""}`.trim() : "none"}`);
       isTrue(Boolean(stop ?? station), "the place search and the route planner know it by the same id");
     });
   }
+
+  await step("English names, as this program understands them", async () => {
+    const places = new Places(client, { places: () => [] }, now);
+    for (const { said } of HUBS) {
+      const [name] = said as [string];
+      const is = await places.find(name, "en").catch((err: unknown) => {
+        if (err instanceof Refused || !(err instanceof Tell)) throw err;
+        return undefined;
+      });
+      print(`    ${name} -> ${is === undefined ? "nothing" : "place" in is ? `${placeInWords(is.place)}, ${is.place.lat.toFixed(4)},${is.place.lon.toFixed(4)}` : `${is.choices.length} choices`}`);
+      if (!is || !("place" in is)) isTrue(false, `"${name}" is one place`);
+    }
+  });
 
   // Journeys
   const inWords = (l: LegInfo): string => {
@@ -126,8 +141,9 @@ export async function probe(key: string, send: Send, out: (line: string) => void
     const at = ({ name, stop }: LegInfo["from"]) => (stop ? `${stop.name} [${stop.gtfsId}, code ${stop.code ?? "-"}, platform ${stop.platformCode ?? "-"}, zone ${stop.zoneId ?? "-"}, station ${stop.parentStation?.name ?? "-"}]` : (name ?? "-"));
     const line = l.transitLeg ? `${l.mode} ${l.route?.shortName ?? "-"} (${l.route?.gtfsId}) towards ${l.headsign ?? "-"} / ${l.trip?.tripHeadsign ?? "-"}, ${l.realtimeState ?? "-"}${l.trip?.isReplacement ? ", replacement" : ""}${l.interlineWithPreviousLeg ? ", same vehicle" : ""}, ${l.stopCalls.length} stop calls` : `${l.mode} ${Math.round(l.distance ?? 0)} m`;
     const fares = l.fareProducts.map((f) => `${f.product?.id ?? "-"} "${f.product?.name ?? "-"}" ${f.product?.price ? `${f.product.price.amount} ${f.product.price.currency.code}` : "no price"} (use ${f.id.slice(0, 8)})`);
-    return `    ${start} ${line}: ${at(l.from)} -> ${at(l.to)} ${end}${fares.length ? `; fares: ${fares.join(", ")}` : ""}${l.alerts.length ? `; ${l.alerts.length} alerts: ${l.alerts.map((a) => `${a.alertSeverityLevel} "${(a.alertHeaderText ?? "").slice(0, 80)}"`).slice(0, 2).join(", ")}` : ""}`;
+    return `    ${start} ${line}: ${at(l.from)} -> ${at(l.to)} ${end}${fares.length ? `; fares: ${fares.join(", ")}` : ""}${l.alerts.length ? `; ${l.alerts.length} alerts: ${l.alerts.map((a) => `${a.alertSeverityLevel} "${(a.enTitle ?? "").slice(0, 80)}"`).slice(0, 2).join(", ")}` : ""}`;
   };
+  // They're printed in the order that this program gives them, which is HSL's page's
   const summary = (i: ItineraryInfo): string =>
     `  ${dateOf(Date.parse(i.start))} ${clock(Date.parse(i.start))}-${clock(Date.parse(i.end))}, ${i.numberOfTransfers} changes, ${Math.round(i.walkDistance ?? 0)} m on foot: ${i.legs.map((l) => (l.transitLeg ? `${l.mode} ${l.route?.shortName}` : "walk")).join(", ")}`;
   const journey = async (trip: Trip, language: Language, inFull: number): Promise<ItineraryInfo[]> => {
@@ -159,7 +175,7 @@ export async function probe(key: string, send: Send, out: (line: string) => void
     const all = await journey(tomorrow, "en", 1);
     const ends = all.map((i) => Date.parse(i.end));
     isTrue(ends.length > 0 && ends.every((end) => end <= tomorrow.at), "none arrives later than asked");
-    isTrue(ends.length > 1 && ends.every((end, n) => n === 0 || end <= ends[n - 1]!), "the one that arrives last comes first");
+    isTrue(ends.length > 1, "there are several to choose from");
     const rides = all.map((i) => i.legs.filter((l) => l.transitLeg)).find((l) => l.length > 1) ?? [];
     isTrue(rides.length > 1 && rides[0]!.fareProducts.some((f) => rides.every((l) => l.fareProducts.some((g) => g.id === f.id))), "one ticket for several rides has the same id on each of them");
     print(`  ${journeyPlannerLink(tomorrow, "en")}`);
@@ -205,21 +221,20 @@ export async function probe(key: string, send: Send, out: (line: string) => void
   }
 
   // Disruptions
-  const texts: string[] = [];
-  for (const language of ["en", "fi"] as const) {
-    await step(`Disruptions in the whole region (${language})`, async () => {
-      const { alerts } = await client.graph(ALERTS, {}, language);
-      const seconds = now() / 1000;
-      const current = alerts.filter((a) => (a.effectiveStartDate ?? 0) <= seconds && (a.effectiveEndDate ?? Infinity) >= seconds);
-      const count = (of: (a: (typeof alerts)[number]) => string) => Object.entries(alerts.reduce<Record<string, number>>((all, a) => ({ ...all, [of(a)]: (all[of(a)] ?? 0) + 1 }), {})).map(([what, n]) => `${what} ${n}`).join(", ");
-      const same = new Set(alerts.map((a) => `${a.alertHeaderText} ${a.alertDescriptionText}`)).size;
-      print(`  ${alerts.length}, ${same} different texts, ${current.length} in effect now; ${count((a) => a.alertSeverityLevel ?? "-")}; ${count((a) => a.alertEffect ?? "-")}`);
-      print(`  about: ${Object.entries(alerts.flatMap((a) => a.entities).reduce<Record<string, number>>((all, e) => ({ ...all, [e.__typename]: (all[e.__typename] ?? 0) + 1 }), {})).map(([what, n]) => `${what} ${n}`).join(", ") || "nothing named"}; longest text ${Math.max(0, ...alerts.map((a) => (a.alertDescriptionText ?? "").length))}`);
-      for (const a of alerts.slice(0, language === "en" ? 4 : 1)) print(`    ${a.alertSeverityLevel} "${a.alertHeaderText ?? "-"}": ${(a.alertDescriptionText ?? "").replace(/\s+/g, " ").slice(0, 160)}`);
-      texts.push(alerts.map((a) => a.alertDescriptionText).join("\n"));
-    });
-  }
-  if (texts.length === 2 && texts[0]) isTrue(texts[0] !== texts[1], "disruptions are told in English too");
+  await step("Disruptions in the whole region", async () => {
+    const { alerts } = await client.graph(ALERTS, {});
+    const seconds = now() / 1000;
+    const current = alerts.filter((a) => (a.effectiveStartDate ?? 0) <= seconds && (a.effectiveEndDate ?? Infinity) >= seconds);
+    const count = (all: string[]) => Object.entries(all.reduce<Record<string, number>>((sum, one) => ({ ...sum, [one]: (sum[one] ?? 0) + 1 }), {})).map(([what, n]) => `${what} ${n}`).join(", ");
+    print(`  ${alerts.length}, ${new Set(alerts.map((a) => `${a.fiTitle} ${a.fiText}`)).size} different texts, ${current.length} in effect now; ${count(alerts.map((a) => a.alertSeverityLevel ?? "-"))}; ${count(alerts.map((a) => a.alertEffect ?? "-"))}`);
+    print(`  about: ${count(alerts.flatMap((a) => a.entities.map((e) => e.__typename))) || "nothing named"}; longest text ${Math.max(0, ...alerts.map((a) => (a.enText ?? "").length))}`);
+    for (const a of alerts.slice(0, 4)) print(`    ${a.alertSeverityLevel} "${a.enTitle ?? "-"}": ${(a.enText ?? "").replace(/\s+/g, " ").slice(0, 160)}`);
+    // Which language stands in for a missing one can only be seen here
+    const partly = alerts.filter((a) => new Set([a.fiText, a.svText, a.enText]).size < 3);
+    print(`  not in all three languages: ${partly.length}`);
+    for (const a of partly.slice(0, 4)) print(`    fi "${(a.fiTitle ?? "-").slice(0, 60)}", sv "${(a.svTitle ?? "-").slice(0, 60)}", en "${(a.enTitle ?? "-").slice(0, 60)}"; about ${count(a.entities.map((e) => e.__typename)) || "nothing named"}`);
+    isTrue(partly.length < alerts.length, "most disruptions are told in English too");
+  });
 
   // Last, so that a refusal spoils nothing
   await step("A wrong key", async () => {

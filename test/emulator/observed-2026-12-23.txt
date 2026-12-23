@@ -1,0 +1,305 @@
+What `npm run probe` printed on 23 December 2026 with the real service. The imitation answers
+these questions the same way, and test/probe.test.ts compares the two. Places and timetables:
+© Digitransit 2026 (CC BY 4.0), addresses © OpenStreetMap contributors (ODbL).
+
+Asks Digitransit about public places, one thing at a time. Wed 23 Dec 2026, 16:52 in Helsinki.
+
+# The key
+  [HslMcpHello] status 200, 0.1 kB, 189 ms
+
+# Place "Kamppi" (en): a station, stops and a shopping centre with one name
+  [places search] status 200, 8.5 kB, 150 ms
+  [places search] status 200, 8.4 kB, 128 ms
+  places: 10
+    Kamppi | Kamppi, Salomonkatu 8, Helsinki | venue | Helsinki | 00100 | 1.000 | 60.1686,24.9299
+    Kamppi | Kamppi, Helsinki | venue | Helsinki | 00180 | 1.000 | 60.1665,24.9306
+    P-Kamppi | P-Kamppi, Kamppi, Helsinki | venue | Helsinki | 00100 | 0.995 | 60.1701,24.9342
+    MEB Kamppi | MEB Kamppi, Kampinkuja 2, Helsinki | venue | Helsinki | 00100 | 0.977 | 60.1682,24.9309
+    Lidl | Lidl (Lidl Kamppi), Kampinkuja 2, Helsinki | venue | Helsinki | 00100 | 0.967 | 60.1682,24.9308
+  stops: 10
+    Kampin metroasema | Kampin metroasema (Kamppi), Kamppi, Helsinki | station | Helsinki | 00100 | 1.000 | 60.1688,24.9312 | HSL:1000102 no code
+    Kamppi (kaukoliikenneterminaali) | Kamppi (kaukoliikenneterminaali), Kamppi, Helsinki | station | Helsinki | 00100 | 1.000 | 60.1696,24.9334 | HSL:1000015 no code
+    Kamppi (lähiliikenneterminaali) | Kamppi (lähiliikenneterminaali), Kamppi, Helsinki | station | Helsinki | 00100 | 1.000 | 60.1690,24.9317 | HSL:1000001 no code
+    Kamppi | Kamppi (metroasema), Kamppi, Helsinki | stop | Helsinki | 00100 | 1.000 | 60.1688,24.9312 | HSL:1040601 H0017
+    Kamppi | Kamppi (metroasema), Kamppi, Helsinki | stop | Helsinki | 00100 | 1.000 | 60.1689,24.9312 | HSL:1040602 H0016
+
+# Place "Aalto-yliopisto" (en): a metro station
+  [places search] status 200, 8.6 kB, 161 ms
+  [places search] status 200, 8.5 kB, 136 ms
+  places: 10
+    Aalto-yliopisto | Aalto-yliopisto, Espoo | street | Espoo | 02150 | 1.000 | 60.1837,24.8281
+    Aalto-yliopisto | Aalto-yliopisto, Otaniemi, Espoo | venue | Espoo | 02150 | 1.000 | 60.1863,24.8286
+    Aalto-yliopisto (M) | Aalto-yliopisto (M), Otaniemi, Espoo | venue | Espoo | 02150 | 0.994 | 60.1844,24.8273
+    Aalto-yliopisto A Grid | Aalto-yliopisto A Grid, Otakaari 5, Espoo | venue | Espoo | 02150 | 0.986 | 60.1888,24.8318
+    Aalto-yliopisto Töölö | Aalto-yliopisto Töölö, Runeberginkatu 14, Helsinki | venue | Helsinki | 00100 | 0.986 | 60.1717,24.9233
+  stops: 10
+    Aalto-yliopiston metroasema | Aalto-yliopiston metroasema, Otaniemi, Espoo | station | Espoo | 02150 | 1.000 | 60.1846,24.8255 | HSL:2000102 no code
+    Aalto-yliopisto | Aalto-yliopisto, Otaniemi, Espoo | stop | Espoo | 02150 | 1.000 | 60.1844,24.8235 | HSL:2222603 E0003
+    Aalto-yliopisto | Aalto-yliopisto, Otaniemi, Espoo | stop | Espoo | 02150 | 1.000 | 60.1845,24.8235 | HSL:2222604 E0004
+    Aalto-yliopisto (M) | Aalto-yliopisto (M), Otaniemi, Espoo | stop | Espoo | 02150 | 1.000 | 60.1843,24.8276 | HSL:2222405 E0773
+    Aalto-yliopisto (M) | Aalto-yliopisto (M), Otaniemi, Espoo | stop | Espoo | 02150 | 1.000 | 60.1845,24.8274 | HSL:2222406 E0772
+
+# Place "Järnvägstorget" (sv): a Swedish name
+  [places search] status 200, 8.6 kB, 151 ms
+  [places search] status 200, 8.7 kB, 181 ms
+  places: 10
+    Järnvägstorget | Järnvägstorget, Helsingfors | street | Helsingfors | 00100 | 1.000 | 60.1712,24.9445
+    Järnvägstorget 1 | Järnvägstorget 1, Helsingfors | address | Helsingfors | 00100 | 0.999 | 60.1712,24.9418
+    Järnvägstorget, plattform 1 | Järnvägstorget, plattform 1, Gloet, Helsingfors | venue | Helsingfors | 00100 | 0.961 | 60.1708,24.9431
+    Järnvägstorget, plattform 4 | Järnvägstorget, plattform 4, Gloet, Helsingfors | venue | Helsingfors | 00100 | 0.961 | 60.1711,24.9428
+    Järnvägstorget, plattform 7 | Järnvägstorget, plattform 7, Gloet, Helsingfors | venue | Helsingfors | 00100 | 0.961 | 60.1711,24.9430
+  stops: 10
+    Järnvägstorget | Järnvägstorget, Gloet, Helsingfors | station | Helsingfors | 00100 | 1.000 | 60.1713,24.9426 | HSL:1000003 no code
+    Järnvägstorget | Järnvägstorget, Gloet, Helsingfors | stop | Helsingfors | 00100 | 1.000 | 60.1719,24.9438 | HSL:1020201 H2139
+    Järnvägstorget | Järnvägstorget (spårvagnshållplats), Gloet, Helsingfors | stop | Helsingfors | 00100 | 1.000 | 60.1717,24.9450 | HSL:1020403 H0348
+    Järnvägstorget | Järnvägstorget (tunnelbanestation), Gloet, Helsingfors | stop | Helsingfors | 00100 | 1.000 | 60.1704,24.9398 | HSL:1020601 H0019
+    Järnvägstorget | Järnvägstorget (tunnelbanestation), Gloet, Helsingfors | stop | Helsingfors | 00100 | 1.000 | 60.1704,24.9398 | HSL:1020602 H0018
+
+# Place "Helsinki Central Station" (en): an English name
+  [places search] status 200, 8.6 kB, 397 ms
+  [places search] status 200, 8.8 kB, 234 ms
+  places: 10
+    Centralin talo | Centralin talo, Kluuvi, Helsinki | venue | Helsinki | 00100 | 0.938 | 60.1685,24.9450
+    Olivia Central Station | Olivia Central Station, Kaivokatu 1, Helsinki | venue | Helsinki | 00100 | 0.924 | 60.1709,24.9408
+    Helsinki Dance Central | Helsinki Dance Central, Sörnäisten rantatie 33, Helsinki | venue | Helsinki | 00500 | 0.924 | 60.1876,24.9691
+    Scandic Helsinki Station | Scandic Helsinki Station, Elielinaukio 5, Helsinki | venue | Helsinki | 00100 | 0.915 | 60.1724,24.9394
+    Spice Central | Spice Central, Kluuvi, Helsinki | venue | Helsinki | 00100 | 0.914 | 60.1706,24.9416
+  stops: 10
+    Centralstationen | Centralstationen, Gloet, Helsingfors | station | Helsingfors | 00100 | 0.989 | 60.1718,24.9412 | HSL:1000201 no code
+    Centralstationen | Centralstationen, Gloet, Helsingfors | stop | Helsingfors | 00100 | 0.989 | 60.1703,24.9410 | HSL:1020453 H0301
+    Centralstationen | Centralstationen, Gloet, Helsingfors | stop | Helsingfors | 00100 | 0.989 | 60.1704,24.9408 | HSL:1020454 H0302
+    Malm station | Malm station (busshållplats), Nedre Malm, Helsingfors | stop | Helsingfors | 00700 | 0.923 | 60.2500,25.0094 | HSL:1381101 H3256
+    Malm station | Malm station (busshållplats), Nedre Malm, Helsingfors | stop | Helsingfors | 00700 | 0.923 | 60.2501,25.0095 | HSL:1381103 H3258
+
+# Place "Itäkeskus metro station" (en): a Finnish name with English words after it
+  [places search] status 200, 8.9 kB, 336 ms
+  [places search] status 200, 8.7 kB, 239 ms
+  places: 10
+    Metro Itäkeskus A | Metro Itäkeskus A, Tallinnanaukio 2, Helsinki | venue | Helsinki | 00930 | 0.942 | 60.2100,25.0771
+    TE-toimisto Itäkeskus | TE-toimisto Itäkeskus, Asiakkaankatu 3 A, Helsinki | venue | Helsinki | 00930 | 0.932 | 60.2084,25.0814
+    Emotion Itäkeskus | Emotion Itäkeskus, Puotinharju, Helsinki | venue | Helsinki | 00900 | 0.926 | 60.2139,25.0884
+    Metro Itäkeskus B | Metro Itäkeskus B, Tallinnanaukio 2, Helsinki | venue | Helsinki | 00930 | 0.919 | 60.2099,25.0771
+    Urheilupuiston metroasema | Urheilupuiston metroasema (Idrottsparkens metrostation), Koivu-Mankkaan tie 1, Espoo | venue | Espoo | 02200 | 0.892 | 60.1747,24.7799
+  stops: 10
+    Itäkeskuksen metroasema | Itäkeskuksen metroasema (Itäkeskus), Itäkeskus, Helsinki | station | Helsinki | 00900 | 0.886 | 60.2100,25.0775 | HSL:1000111 no code
+    Itäkeskus | Itäkeskus, Helsinki | station | Helsinki | 00900 | 0.886 | 60.2100,25.0771 | HSL:1000008 no code
+    Itäkeskus | Itäkeskus, Puotinharju, Helsinki | station | Helsinki | 00900 | 0.886 | 60.2096,25.0745 | HSL:1999999 no code
+    Itäkeskus | Itäkeskus, Helsinki | stop | Helsinki | 00900 | 0.886 | 60.2101,25.0777 | HSL:1453602 H0034
+    Itäkeskus | Itäkeskus, Helsinki | stop | Helsinki | 00900 | 0.886 | 60.2100,25.0778 | HSL:1453601 H0035
+
+# Place "Itakeskus" (en): a name without its dots
+  [places search] status 200, 8.9 kB, 167 ms
+  [places search] status 200, 8.7 kB, 158 ms
+  places: 10
+    Intiakeskus | Intiakeskus, Yrjönkatu 8-10, Helsinki | venue | Helsinki | 00120 | 0.945 | 60.1646,24.9433
+    ABC Itäkeskus Helsinki | ABC Itäkeskus Helsinki, Vanhanlinnantie 5, Helsinki | venue | Helsinki | 00900 | 0.942 | 60.2151,25.0904
+    Itäkeskus | Itäkeskus, Helsinki | venue | Helsinki | 00930 | 0.941 | 60.2108,25.0802
+    St1 | St1 (St1 Helsinki Itäkeskus), Visbynkatu 1, Helsinki | venue | Helsinki | 00930 | 0.938 | 60.2102,25.0885
+    Aava Helsinki Itäkeskus | Aava Helsinki Itäkeskus (Aava Itäkeskus), Itäkatu 7, Helsinki | venue | Helsinki | 00930 | 0.934 | 60.2101,25.0799
+  stops: 10
+    Itäkeskuksen metroasema | Itäkeskuksen metroasema (Itäkeskus), Itäkeskus, Helsinki | station | Helsinki | 00900 | 0.941 | 60.2100,25.0775 | HSL:1000111 no code
+    Itäkeskus | Itäkeskus, Helsinki | station | Helsinki | 00900 | 0.941 | 60.2100,25.0771 | HSL:1000008 no code
+    Itäkeskus | Itäkeskus, Puotinharju, Helsinki | station | Helsinki | 00900 | 0.941 | 60.2096,25.0745 | HSL:1999999 no code
+    Itäkeskus | Itäkeskus, Helsinki | stop | Helsinki | 00900 | 0.941 | 60.2101,25.0777 | HSL:1453602 H0034
+    Itäkeskus | Itäkeskus, Helsinki | stop | Helsinki | 00900 | 0.941 | 60.2100,25.0778 | HSL:1453601 H0035
+
+# Place "Helsinki Airport" (en): an English name
+  [places search] status 200, 8.7 kB, 292 ms
+  [places search] status 200, 8.7 kB, 205 ms
+  places: 10
+    Helsinki Airport | Helsinki Airport, Lentoasemantie 1, Vantaa | venue | Vantaa | 01530 | 1.000 | 60.3189,24.9683
+    NÒR Helsinki Airport | NÒR Helsinki Airport, Taivastie 3, Vantaa | venue | Vantaa | 01530 | 0.993 | 60.3166,24.9688
+    Helsinki Airport Taxi | Helsinki Airport Taxi, Lentokenttä, Vantaa | venue | Vantaa | 01530 | 0.991 | 60.3177,24.9689
+    Fizza Helsinki Airport | Fizza Helsinki Airport, Lentoasemantie 1, Vantaa | venue | Vantaa | 01530 | 0.987 | 60.3155,24.9600
+    Helsinki-Malmi Airport | Helsinki-Malmi Airport, Helsinki | venue | Helsinki | 00700 | 0.987 | 60.2521,25.0437
+  stops: 10
+    Helsinki | Helsinki, Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.907 | 60.1730,24.9416 | HSL:1020553 H0061
+    Helsinki | Helsinki, Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.907 | 60.1730,24.9420 | HSL:1020503 H0070
+    Helsinki | Helsinki, Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.907 | 60.1713,24.9417 | HSL:1020501 H0062
+    Helsinki | Helsinki, Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.907 | 60.1727,24.9399 | HSL:1020502 H0064
+    Helsinki | Helsinki, Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.907 | 60.1713,24.9414 | HSL:1020551 H0063
+
+# Place "Asematie 1" (en): one address in several towns
+  [places search] status 200, 7.9 kB, 606 ms
+  [places search] status 200, 8.6 kB, 188 ms
+  places: 10
+    Asematie 1 | Asematie 1, Kauniainen | address | Kauniainen | 02700 | 1.000 | 60.2127,24.7275
+    Asematie 1 | Asematie 1, Vantaa | address | Vantaa | 01300 | 1.000 | 60.2924,25.0428
+    Asematie 1B | Asematie 1B, Kauniainen | address | Kauniainen | 02700 | 0.996 | 60.2129,24.7274
+    Asematie 1 B | Asematie 1 B, Vantaa | address | Vantaa | 01300 | 0.996 | 60.2924,25.0426
+    Asematie 1 C | Asematie 1 C, Vantaa | address | Vantaa | 01300 | 0.996 | 60.2925,25.0425
+  stops: 10
+    Asematie | Asematie, Kauniainen | stop | Kauniainen | 02700 | 0.937 | 60.2144,24.7131 | HSL:3170276 Ka1776
+    Malmin asematie | Malmin asematie, Ala-Malmi, Helsinki | stop | Helsinki | 00700 | 0.886 | 60.2493,25.0077 | HSL:1382177 H3238
+    Malmin asematie | Malmin asematie, Ala-Malmi, Helsinki | stop | Helsinki | 00700 | 0.886 | 60.2492,25.0082 | HSL:1382178 H3237
+    Pukinmäen asema | Pukinmäen asema, Pukinmäki, Helsinki | stop | Helsinki | 00720 | 0.820 | 60.2422,24.9935 | HSL:1370107 H3183
+    Pukinmäen asema | Pukinmäen asema, Pukinmäki, Helsinki | stop | Helsinki | 00720 | 0.820 | 60.2417,24.9928 | HSL:1370108 H3184
+
+# Place "Mannerheimintie 10, 00100 Helsinki" (en): an address with its postcode
+  [places search] status 200, 8.7 kB, 353 ms
+  [places search] status 200, 8.9 kB, 171 ms
+  places: 10
+    Mannerheimintie 10 | Mannerheimintie 10, Helsinki | address | Helsinki | 00100 | 1.000 | 60.1676,24.9414
+    Mannerheimintie 11 | Mannerheimintie 11, Helsinki | address | Helsinki | 00100 | 0.989 | 60.1720,24.9367
+    Mannerheimintie 9 | Mannerheimintie 9, Helsinki | address | Helsinki | 00100 | 0.988 | 60.1704,24.9382
+    Mannerheimintie 9 E | Mannerheimintie 9 E, Helsinki | address | Helsinki | 00100 | 0.987 | 60.1701,24.9386
+    Mannerheimintie 9 S | Mannerheimintie 9 S, Helsinki | address | Helsinki | 00100 | 0.987 | 60.1701,24.9388
+  stops: 10
+    Malmin raitti 15 | Malmin raitti 15, Ylä-Malmi, Helsinki | stop | Helsinki | 00700 | 0.882 | 60.2556,25.0103 | HSL:1381155 H3439
+    Malmin raitti 15 | Malmin raitti 15, Ylä-Malmi, Helsinki | stop | Helsinki | 00700 | 0.882 | 60.2555,25.0103 | HSL:1381156 H3440
+    Kaisaniemenkatu | Kaisaniemenkatu (H0303), Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.862 | 60.1719,24.9477 | HSL:1020457 H0303
+    Kaisaniemenkatu | Kaisaniemenkatu (H0304), Kluuvi, Helsinki | stop | Helsinki | 00100 | 0.859 | 60.1716,24.9474 | HSL:1020458 H0304
+    Helsingin yliopiston metroasema | Helsingin yliopiston metroasema, Kluuvi, Helsinki | station | Helsinki | 00100 | 0.858 | 60.1720,24.9479 | HSL:1000104 no code
+
+# Place "Tampere" (en): a place outside the region
+  [places search] status 200, 7.7 kB, 157 ms
+  [places search] status 200, 1.2 kB, 113 ms
+  places: 10
+    Tampajanrinne | Tampajanrinne (Tampajabrinken), Kirkkonummi | street | Kirkkonummi | 02880 | 0.857 | 60.2313,24.4283
+    Tampajanrinne 11 | Tampajanrinne 11 (Tampajabrinken 11), Kirkkonummi | address | Kirkkonummi | 02880 | 0.851 | 60.2323,24.4242
+    Tampajanrinne 13 | Tampajanrinne 13 (Tampajabrinken 13), Kirkkonummi | address | Kirkkonummi | 02880 | 0.851 | 60.2314,24.4245
+    Tampajanrinne 14 | Tampajanrinne 14 (Tampajabrinken 14), Kirkkonummi | address | Kirkkonummi | 02880 | 0.851 | 60.2301,24.4260
+    Tampajanrinne 15 | Tampajanrinne 15 (Tampajabrinken 15), Kirkkonummi | address | Kirkkonummi | 02880 | 0.851 | 60.2317,24.4234
+  stops: 1
+    Amer | Amer, Tuusula | stop | Tuusula | 04320 | 0.857 | 60.3798,25.0239 | HSL:9651602 Tu6531
+
+# "Tampere" in all of Finland
+  [places search] status 200, 8.0 kB, 143 ms
+  places: 10
+    Tampere | Tampere | venue | Tampere | 33100 | 1.000 | 61.4978,23.7616
+    VAK Tampere | VAK Tampere, Autokeskuksentie 5, Pirkkala | venue | Pirkkala | 33960 | 0.981 | 61.4513,23.6939
+    IKH Tampere | IKH Tampere, Kenkätie 2, Pirkkala | venue | Pirkkala | 33950 | 0.981 | 61.4698,23.7182
+    IKH Tampere | IKH Tampere, Suokorvenkatu 1, Tampere | venue | Tampere | 33400 | 0.981 | 61.5229,23.6554
+    Tampere-talo | Tampere-talo (Tampere Hall), Yliopistonkatu 55, Tampere | venue | Tampere | 33100 | 0.974 | 61.4961,23.7809
+  as assumed: the town itself is found, so the server can say that it's outside the region
+
+# A stop by its code, H0017
+  [places search] status 200, 8.4 kB, 169 ms
+  stops: 10
+    Kamppi | Kamppi (H0017), Kamppi, Helsinki | stop | Helsinki | 00100 | 1.000 | 60.1688,24.9312 | HSL:1040601 H0017
+    Ooppera | Ooppera (H0107), Taka-Töölö, Helsinki | stop | Helsinki | 00260 | 0.947 | 60.1822,24.9267 | HSL:1140436 H0107
+    Kamppi | Kamppi (H0016), Kamppi, Helsinki | stop | Helsinki | 00100 | 0.920 | 60.1689,24.9312 | HSL:1040602 H0016
+    Koivusaari | Koivusaari (H0011), Koivusaari, Helsinki | stop | Helsinki | - | 0.920 | 60.1635,24.8536 | HSL:1310603 H0011
+    Koivusaari | Koivusaari (H0010), Koivusaari, Helsinki | stop | Helsinki | - | 0.920 | 60.1636,24.8537 | HSL:1310604 H0010
+  as assumed: the place search finds a stop by its code
+
+# The address at a point in Kamppi
+  [places reverse] status 200, 1.2 kB, 375 ms
+  address: 1
+    Kampinkuja 1 | Kampinkuja 1, Helsinki | address | Helsinki | 00100 | 0.900 | 60.1690,24.9317
+  as assumed: a point has an address
+
+# What HSL:1000102 is
+  [HslMcpStop] status 200, 0.2 kB, 227 ms
+  as a stop: none; as a station: Kampin metroasema
+  as assumed: the place search and the route planner know it by the same id
+
+# Journey now, Kampin metroasema (Kamppi), Kamppi, Helsinki to Aalto-yliopiston metroasema, Otaniemi, Espoo
+  [HslMcpPlan] status 200, 9.3 kB, 1425 ms
+  2026-12-23 16:53-17:03, 0 changes, 0 m on foot: SUBWAY M1
+    16:52 (live 16:53) SUBWAY M1 (HSL:31M1) towards Kivenlahti via Tapiola / Kivenlahti, UPDATED, 6 stop calls: Kamppi [HSL:1040602, code H0016, platform -, zone A, station Kampin metroasema] -> Aalto-yliopisto [HSL:2222604, code E0004, platform -, zone B, station Aalto-yliopiston metroasema] 17:03 (live 17:03); fares: HSL:AB "regular" 3.3 EUR (use 983dfd2a); 1 alerts: INFO "Under julhelgen kollektivtrafiken har undantagstidtabeller."
+  2026-12-23 16:56-17:07, 0 changes, 0 m on foot: SUBWAY M2
+    16:56 (live 16:56) SUBWAY M2 (HSL:31M2) towards Tapiola / Tapiola, UPDATED, 6 stop calls: Kamppi [HSL:1040602, code H0016, platform -, zone A, station Kampin metroasema] -> Aalto-yliopisto [HSL:2222604, code E0004, platform -, zone B, station Aalto-yliopiston metroasema] 17:06 (live 17:07); fares: HSL:AB "regular" 3.3 EUR (use b711e3b8); 1 alerts: INFO "Under julhelgen kollektivtrafiken har undantagstidtabeller."
+  2026-12-23 17:00-17:10, 0 changes, 0 m on foot: SUBWAY M1
+  2026-12-23 17:04-17:14, 0 changes, 0 m on foot: SUBWAY M2
+  2026-12-23 17:07-17:17, 0 changes, 0 m on foot: SUBWAY M1
+  as assumed: journeys that leave now have live times
+  as assumed: every ride says which ticket is good for it
+  as assumed: tickets have a price
+  Please open this and compare its first journey with the one above:
+  https://reittiopas.hsl.fi/en/reitti/Kampin%20metroasema%20%28Kamppi%29%2C%20Kamppi%2C%20Helsinki%2A%2AHSL%3A1000102%3A%3A60.168842%2C24.931199/Aalto-yliopiston%20metroasema%2C%20Otaniemi%2C%20Espoo%2A%2AHSL%3A2000102%3A%3A60.1846%2C24.82554?time=1798037571
+
+# The same, with what's cancelled
+  [HslMcpCancelled] status 200, 2.3 kB, 426 ms
+  cancelled now: none
+
+# Journey that arrives by 08:30 tomorrow, Töölöntori to the airport
+  [HslMcpPlan] status 200, 28.5 kB, 634 ms
+  2026-12-24 07:35-08:26, 1 changes, 384 m on foot: walk, BUS 400, walk, RAIL P, walk
+    07:35 WALK 12 m: Töölöntori, Helsinki -> Töölöntori [HSL:1140127, code H1309, platform -, zone A, station -] 07:36
+    07:36 BUS 400 (HSL:4400) towards Vantaankoski via Martinlaakso as. / Vantaankoski, SCHEDULED, 23 stop calls: Töölöntori [HSL:1140127, code H1309, platform -, zone A, station -] -> Martinlaakson asema [HSL:4170245, code V1745, platform 16, zone B, station Martinlaakso] 08:00; fares: HSL:ABC "regular" 4.5 EUR (use 2cb1f2c1); 1 alerts: INFO "Under julhelgen kollektivtrafiken har undantagstidtabeller."
+    08:00 WALK 127 m: Martinlaakson asema [HSL:4170245, code V1745, platform 16, zone B, station Martinlaakso] -> Martinlaakso [HSL:4170551, code V0176, platform 1, zone B, station Martinlaakson asema] 08:02
+    08:08 RAIL P (HSL:3002P) towards Lentoasema-Tikkurila / Helsinki, SCHEDULED, 6 stop calls: Martinlaakso [HSL:4170551, code V0176, platform 1, zone B, station Martinlaakson asema] -> Lentoasema [HSL:4530501, code V0531, platform 1, zone C, station Lentoaseman asema] 08:21; fares: HSL:ABC "regular" 4.5 EUR (use 2cb1f2c1); 1 alerts: INFO "Under julhelgen kollektivtrafiken har undantagstidtabeller."
+    08:21 WALK 245 m: Lentoasema [HSL:4530501, code V0531, platform 1, zone C, station Lentoaseman asema] -> Lentoasema, Vantaa 08:26
+  2026-12-24 07:34-08:23, 1 changes, 465 m on foot: walk, BUS 69, walk, RAIL I, walk
+  2026-12-24 07:27-08:23, 0 changes, 1868 m on foot: walk, RAIL I, walk
+  2026-12-24 07:21-08:08, 2 changes, 924 m on foot: walk, BUS 40, walk, RAIL Z, walk, RAIL I, walk
+  2026-12-24 07:13-08:13, 1 changes, 455 m on foot: walk, TRAM 8, walk, BUS 600, walk
+  as assumed: none arrives later than asked
+  DIFFERENT, not as assumed: the one that arrives last comes first
+  as assumed: one ticket for several rides has the same id on each of them
+  https://reittiopas.hsl.fi/en/reitti/T%C3%B6%C3%B6l%C3%B6ntori%2C%20Helsinki%3A%3A60.1797%2C24.9225/Lentoasema%2C%20Vantaa%3A%3A60.3163%2C24.9683?time=1798093800&arriveBy=true
+
+# The same with fewer changes, in Swedish
+  [HslMcpPlan] status 200, 24.9 kB, 268 ms
+  2026-12-24 07:35-08:26, 1 changes, 384 m on foot: walk, BUS 400, walk, RAIL P, walk
+  2026-12-24 07:27-08:23, 0 changes, 1868 m on foot: walk, RAIL I, walk
+  2026-12-24 07:13-08:13, 1 changes, 455 m on foot: walk, TRAM 8, walk, BUS 600, walk
+  2026-12-24 07:12-08:08, 0 changes, 1868 m on foot: walk, RAIL I, walk
+  2026-12-24 07:03-07:53, 1 changes, 287 m on foot: walk, BUS 69, walk, BUS 600, walk
+  stops: Tölö torg, Mårtensdals station, Mårtensdal, Airport, Helsingfors, Rosavillagatan, Sörnäs (M), Kalervogatan, Forsbyvägen
+  as assumed: it has no more changes than before
+
+# The same with less walking
+  [HslMcpPlan] status 200, 33.1 kB, 304 ms
+  2026-12-24 07:35-08:26, 1 changes, 384 m on foot: walk, BUS 400, walk, RAIL P, walk
+  2026-12-24 07:34-08:23, 1 changes, 447 m on foot: walk, BUS 69, walk, RAIL I, walk
+  2026-12-24 07:21-08:08, 3 changes, 568 m on foot: walk, BUS 20, walk, TRAM 7, walk, RAIL Z, walk, RAIL I, walk
+  2026-12-24 07:13-08:13, 1 changes, 455 m on foot: walk, TRAM 8, walk, BUS 600, walk
+  2026-12-24 07:03-07:53, 1 changes, 287 m on foot: walk, BUS 69, walk, BUS 600, walk
+
+# The same without steps
+  [HslMcpPlan] status 200, 25.6 kB, 1341 ms
+  2026-12-24 07:29-08:24, 1 changes, 977 m on foot: walk, TRAM 2, walk, RAIL I, walk
+  2026-12-24 07:27-08:24, 0 changes, 1960 m on foot: walk, RAIL I, walk
+  2026-12-24 07:20-08:09, 2 changes, 1038 m on foot: walk, TRAM 4, walk, RAIL Z, walk, RAIL I, walk
+  2026-12-24 07:12-08:09, 0 changes, 1960 m on foot: walk, RAIL I, walk
+  2026-12-24 06:58-07:57, 1 changes, 1121 m on foot: walk, TRAM 1T, walk, RAIL P, walk
+
+# From Kamppi to Tampere
+  [HslMcpPlan] status 200, 0.2 kB, 90 ms
+  0 journeys, errors: OUTSIDE_BOUNDS TO
+  as assumed: it says that Tampere is outside its area
+
+# Stops within 400 m of Kamppi
+  [HslMcpStopsNear] status 200, 5.3 kB, 97 ms
+  29: Kamppi H0016/- 53 m (HSL:1000102); Kamppi H0017/- 68 m (HSL:1000102); Kamppi H1241/41 122 m (HSL:1000001); Kamppi H1242/42 128 m (HSL:1000001); Kamppi H1243/43 134 m (HSL:1000001); Kamppi H1244/44 140 m (HSL:1000001); Kamppi H1245/45 146 m (HSL:1000001); Kamppi H1246/46 152 m (HSL:1000001); Kamppi H1247/47 157 m (HSL:1000001); Kamppi H1248/48 175 m (HSL:1000001); Kamppi H1249/49 180 m (HSL:1000001); Hki linja-autoasema H1215/1-35 113 m (HSL:1000015)
+  as assumed: the station's own platforms are among them
+
+# Departures from the four nearest of them
+  [HslMcpDepartures] status 200, 4.5 kB, 97 ms
+  Kamppi H0016/-: 16:52 live 16:53 SUBWAY M1 Kivenlahti via Tapiola UPDATED; 16:56 live 16:56 SUBWAY M2 Tapiola UPDATED; 17:00 live 17:00 SUBWAY M1 Kivenlahti via Tapiola UPDATED
+  Kamppi H0017/-: 16:54 live 16:54 SUBWAY M1 Vuosaari via Itäkeskus UPDATED; 16:58 live 16:58 SUBWAY M2 Mellunmäki via Itäkeskus UPDATED; 17:02 live 17:02 SUBWAY M1 Vuosaari via Itäkeskus UPDATED
+  Kamppi H1241/41: 17:10 BUS 37 Myyrmäki as. via Malminkartano SCHEDULED; 17:25 BUS 37 Myyrmäki as. via Malminkartano SCHEDULED; 17:40 BUS 37 Myyrmäki as. via Malminkartano SCHEDULED
+  Kamppi H1242/42: 17:04 BUS 41 Pohjois-Haagan as. SCHEDULED; 17:20 BUS 41 Pohjois-Haagan as. SCHEDULED; 17:35 BUS 41 Pohjois-Haagan as. SCHEDULED
+  as assumed: departures are counted from the day they belong to, and start now
+
+# The next one of each line at the nearest
+  [HslMcpDeparturesByLine] status 200, 1.1 kB, 82 ms
+  Kamppi H0016: 21:40 SUBWAY M1 Kivenlahti via Tapiola SCHEDULED; 16:52 live 16:53 SUBWAY M1 Kivenlahti via Tapiola UPDATED; 16:56 live 16:56 SUBWAY M2 Tapiola UPDATED
+
+# Disruptions in the whole region (en)
+  [HslMcpAlerts] status 200, 34.0 kB, 97 ms
+  30, 29 different texts, 12 in effect now; INFO 27, WARNING 3; REDUCED_SERVICE 1, MODIFIED_SERVICE 6, DETOUR 8, OTHER_EFFECT 8, NO_EFFECT 6, SIGNIFICANT_DELAYS 1
+  about: Route 334, Unknown 80, Stop 7, Agency 1; longest text 229
+    INFO "Reduced tram service in the city center 28 Dec–5 Jan: trams every 12 minutes. Check timetables in the Journey Planner.": City center trams will operate a reduced service from 28 Dec to 5 Jan, running every 12 minutes. Trams 1T and 5T will run to West Harbour daily.
+    INFO "School holidays will affect bus services from 23 Dec to 6 Jan. See the Journey Planner for timetables.": School holidays will affect bus services from 23 Dec to 6 Jan. Some bus routes will not operate or will operate to school holiday timetables during the school C
+    INFO "Hopealaakso stop in Kruunuvuorenranta to be relocated on 28 Dec. The stop is served by 87, 87N and 88 to Herttoniemi.": The Hopealaakso H4697 stop will be relocated 130 m backwards, to Haakoninlahdenkatu, on Mon 28 Dec. The stop is served by bus routes 87, 87N and 88 towards Hert
+    INFO "Possible delays on bus route 561": Buses on route 561 may be delayed due to traffic congestion until approximately 5pm. Check up-to-date departure times in the Journey Planner.
+
+# Disruptions in the whole region (fi)
+  [HslMcpAlerts] status 200, 33.6 kB, 95 ms
+  30, 29 different texts, 12 in effect now; INFO 27, WARNING 3; REDUCED_SERVICE 1, MODIFIED_SERVICE 6, DETOUR 8, OTHER_EFFECT 8, NO_EFFECT 6, SIGNIFICANT_DELAYS 1
+  about: Route 334, Unknown 80, Stop 7, Agency 1; longest text 203
+    INFO "Kantakaupungin ratikat kulkevat 28.12.-5.1. tavallista harvemmin, noin 12 min välein. Katso aikataulut Reittioppaasta.": Kantakaupungin ratikat kulkevat 28.12.-5.1. tavallista harvemmin, noin 12 minuutin välein. 1T ja 5T ajavat T-tunnuksin Länsisatamaan.
+  as assumed: disruptions are told in English too
+
+# A wrong key
+  [HslMcpHello] status 401, 0.1 kB, 82 ms
+  it said: { "statusCode": 401, "message": "Access denied due to invalid subscription key. Make sure to provide a valid key for an active subscription." }
+  as assumed: a wrong key is answered with 401
+  [places search] status 401, 0.1 kB, 72 ms
+  it said: { "statusCode": 401, "message": "Access denied due to invalid subscription key. Make sure to provide a valid key for an active subscription." }
+  as assumed: a wrong key is answered with 401
+
+Something differs from what was assumed. That's what this is for. 39 requests in 13 s. The key was not saved, and it isn't in this text.

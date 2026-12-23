@@ -16,8 +16,11 @@ export const send: Send = (method, url, headers, body) =>
       const chunks: Buffer[] = [];
       let size = 0;
       res.on("data", (chunk: Buffer) => {
-        if ((size += chunk.length) > MOST_BYTES) req.destroy();
-        else chunks.push(chunk);
+        chunks.push(chunk);
+        if ((size += chunk.length) <= MOST_BYTES) return;
+        // In this order: destroy() doesn't stop "end", which would pass off a part as the whole
+        fail();
+        req.destroy();
       });
       res.once("end", () => resolve({ status: res.statusCode ?? 0, retryAfter: res.headers["retry-after"], body: Buffer.concat(chunks).toString("utf8") }));
       // An answer that breaks off ends with "close" only

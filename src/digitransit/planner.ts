@@ -45,12 +45,29 @@ export const variablesOf = ({ from, to, at, arrive, prefer, stepFree }: Trip) =>
 });
 
 export interface Found {
-  /** In the planner's own order */
+  /** In the order of HSL's page */
   rides: ItineraryInfo[];
   /** All the way on foot. HSL's page doesn't list that among the rides either */
   walk: ItineraryInfo | undefined;
   errors: { code: string; inputField?: string | null | undefined }[];
 }
+
+/**
+ * As HSL's page puts them: the earliest arrival first, or for "arrive by" the
+ * latest one. The planner's own order isn't that. Of two that arrive together,
+ * the planner's first stays first, which for "arrive by" is the one that leaves later.
+ */
+export const inOrder = (rides: ItineraryInfo[], arrive: boolean): ItineraryInfo[] => rides.toSorted((a, b) => (Date.parse(a.end) - Date.parse(b.end)) * (arrive ? -1 : 1));
+
+/** Without those that another one beats: it leaves no earlier, arrives no later, and has no more changes or walking */
+export const worthwhile = (rides: ItineraryInfo[]): ItineraryInfo[] => {
+  const costs = (r: ItineraryInfo) => [-Date.parse(r.start), Date.parse(r.end), r.numberOfTransfers, Math.round(r.walkDistance ?? 0)];
+  const beats = (a: ItineraryInfo, b: ItineraryInfo) => {
+    const [x, y] = [costs(a), costs(b)];
+    return x.every((n, i) => n <= y[i]!) && x.some((n, i) => n < y[i]!);
+  };
+  return rides.filter((r) => !rides.some((other) => beats(other, r)));
+};
 
 /** When the first answer has fewer than wanted, it looks further, as HSL's page does. */
 export async function plan(client: Digitransit, trip: Trip, wanted: number, language: Language): Promise<Found> {
@@ -67,7 +84,7 @@ export async function plan(client: Digitransit, trip: Trip, wanted: number, lang
     const cursor = trip.arrive ? answer.pageInfo.startCursor : answer.pageInfo.endCursor;
     // Any other reason stays the same later in the day
     const isOver = answer.routingErrors.some((e) => e.code !== "NO_TRANSIT_CONNECTION_IN_SEARCH_WINDOW");
-    if (found.rides.length >= wanted || round === 2 || !cursor || isOver) return found;
+    if (found.rides.length >= wanted || round === 2 || !cursor || isOver) return { ...found, rides: inOrder(worthwhile(found.rides), trip.arrive) };
     const more = PAGE - found.rides.length;
     page = trip.arrive ? { before: cursor, last: more } : { after: cursor, first: more };
   }
