@@ -1,6 +1,6 @@
 {
   "name": "hsl-mcp-app",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Journeys, departures and disruptions in the Helsinki region for your own AI assistant, from the route planner that HSL's Journey Planner uses. An MCP server on your own Cloudflare Worker or your own computer. Not made by HSL or Digitransit.",
   "keywords": [
