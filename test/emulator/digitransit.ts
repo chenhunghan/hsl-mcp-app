@@ -43,6 +43,7 @@ export interface Alert {
 }
 type Lang = "fi" | "sv" | "en";
 type Instead = { status: number; body?: string; headers?: Record<string, string> };
+type Other = Instead | "hang up" | "never" | undefined;
 
 const metres = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 55_400);
 const stopOf = (id: string): Stop => STOPS.find((s) => s.id === id)!;
@@ -75,7 +76,7 @@ export class FakeDigitransit {
   /** Each ride with a ticket of its own, as when no single one is good for all */
   ticketPerRide = false;
   /** An answer in place of its own */
-  instead: (h: Heard) => Instead | "hang up" | "never" | undefined = () => undefined;
+  instead: (h: Heard) => Other | Promise<Other> = () => undefined;
   private server: Server | undefined;
 
   get url(): string {
@@ -110,7 +111,7 @@ export class FakeDigitransit {
       }
       this.heard.push(h);
       if (req.headers["digitransit-subscription-key"] !== this.key) return send(401, '{ "statusCode": 401, "message": "Access denied due to invalid subscription key. Make sure to provide a valid key for an active subscription." }');
-      const other = this.instead(h);
+      const other = await this.instead(h);
       if (other === "hang up") return void req.socket.destroy();
       if (other === "never") return;
       if (other) return send(other.status, other.body ?? "", other.headers);

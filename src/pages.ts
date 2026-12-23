@@ -5,7 +5,7 @@
  * stands in the browser's history.
  */
 import packageJson from "../package.json" with { type: "json" };
-import { ask, choose, escapeHtml, field, type Language, type PageOptions, page, pick, TICK } from "./html.js";
+import { ask, choose, escapeHtml, field, type Language, type PageOptions, page, pick, takesLong, TICK } from "./html.js";
 import type { Keeper } from "./keeping.js";
 import { WORDS, type Words } from "./page-words.js";
 import { MOST_PLACES, type NewPlace } from "./store.js";
@@ -105,7 +105,7 @@ async function key(here: Here, step: number): Promise<Response> {
 }
 
 function pasteKey({ w, show, form, to }: Here, error?: string): Response {
-  return show({ title: w.pasteKey, ...(error !== undefined && { error, status: 400 }), body: form("key", `${field("key", w.yourKey, error !== undefined)}${end(`<button class="go">${w.checkKey}</button>`, quietLink(to({ show: "key", step: "4" }), w.whereKey))}`) });
+  return show({ title: w.pasteKey, ...(error !== undefined && { error, status: 400 }), body: form("key", `${field("key", w.yourKey, error !== undefined)}${end(`<button class="go"${takesLong(w.checkingKey, w.stillChecking)}>${w.checkKey}</button>`, quietLink(to({ show: "key", step: "4" }), w.whereKey))}`) });
 }
 
 async function tryKey(here: Here, typed: string): Promise<Response> {
@@ -146,7 +146,7 @@ function addPlace({ w, show, form, to }: Here): Response {
 }
 
 function where({ w, show, form, to }: Here, name: string, problem?: string, typed = ""): Response {
-  return show({ title: w.whereIs(name), ...(problem !== undefined && { error: problem, status: 400 }), body: form("look", `${field("address", w.address, problem !== undefined, typed)}<p>${w.addressExample}</p>${end(`<button class="go">${w.next}</button>`, quietLink(to({ show: "places" }), w.back))}`, { name }) });
+  return show({ title: w.whereIs(name), ...(problem !== undefined && { error: problem, status: 400 }), body: form("look", `${field("address", w.address, problem !== undefined, typed)}<p>${w.addressExample}</p>${end(`<button class="go"${takesLong(w.searching, w.stillSearching)}>${w.next}</button>`, quietLink(to({ show: "places" }), w.back))}`, { name }) });
 }
 
 async function look(here: Here, name: string, address: string): Promise<Response> {

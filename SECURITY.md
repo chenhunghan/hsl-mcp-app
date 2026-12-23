@@ -40,7 +40,7 @@ Everything is in `~/.hsl-mcp-app` (another folder with `HSL_MCP_APP_DIR`), mode 
 
 - It isn't encrypted: any program that runs as you can read it, as with your browser's history.
 - What's deleted is overwritten in the file. Copies in your backups stay.
-- The program's own page is served on `127.0.0.1` only, with a secret in the address, a check of the `Host` and `Origin` headers, no scripts, and nothing from elsewhere. What you write goes in forms, so no address of yours is in the browser's history. The page closes when you press **Done**, or when the assistant ends.
+- The program's own page is served on `127.0.0.1` only, with a secret in the address, a check of the `Host` and `Origin` headers, and nothing from elsewhere. Its one script, allowed by its hash, only shows that a pressed button's answer is on its way. What you write goes in forms, so no address of yours is in the browser's history. The page closes when you press **Done**, or when the assistant ends.
 
 ## On Cloudflare
 
