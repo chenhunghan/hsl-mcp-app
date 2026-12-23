@@ -1,0 +1,81 @@
+/** The pages on a person's own computer: the same as on Cloudflare, without a PIN, for whoever has the address. */
+import { connect } from "node:net";
+import { describe, expect, test } from "vitest";
+import { send as request } from "../src/digitransit/http.js";
+import { Keeping } from "../src/keeping.js";
+import { LocalPages } from "../src/local.js";
+import { KEY } from "./emulator/digitransit.js";
+import { everyPage, headers } from "./support/our-pages.js";
+import { seer } from "./support/pages.js";
+import { later, parts } from "./support/setup.js";
+
+async function pages() {
+  const { fake, store, places } = await parts();
+  store.setKey(undefined);
+  const opened: string[] = [];
+  const local = new LocalPages(new Keeping(store, places, request), (url) => opened.push(url));
+  const url = await local.start();
+  later(() => local.close());
+  return { fake, store, local, opened, url, origin: new URL(url).origin };
+}
+
+test.each(["en", "fi"] as const)("every page, in %s", async (language) => {
+  const { fake, url, origin } = await pages();
+  const see = seer("Computer", language);
+  const get = (query: string) => fetch(`${url}&${query}`, { headers: headers(language) });
+  const send = (form: Record<string, string>) => fetch(url, { method: "POST", body: new URLSearchParams(form), headers: { ...headers(language), Origin: origin } });
+  await see(get(""), language === "fi" ? "Asetukset" : "Settings");
+  await everyPage(language, { fake, get, send, see });
+  await see(send({ action: "close" }), language === "fi" ? "Kaikki on valmista" : "All set");
+  // Closed for good, whoever finds the address later
+  await see(get(""), language === "fi" ? "Tämä sivu on suljettu" : "This page has closed", {}, 403);
+});
+
+describe("nobody else gets in", () => {
+  test("not without the secret in the address, and not from another site", async () => {
+    const { url, origin, store } = await pages();
+    store.addPlace({ name: "School", address: "Mannerheimintie 10, Helsinki", lat: 60.17, lon: 24.94 });
+    for (const other of [`${origin}/settings`, `${origin}/settings?t=`, `${url}x`, `${origin}/`, url.replace("/settings", "/other")]) {
+      const res = await fetch(`${other}`);
+      expect(res.status, other).toBe(403);
+      expect(await res.text()).not.toContain("School");
+    }
+    for (const from of ["https://evil.example", "null", undefined]) {
+      expect((await fetch(url, { method: "POST", body: new URLSearchParams({ action: "forget" }), headers: from ? { Origin: from } : {} })).status).toBe(403);
+    }
+    expect(store.places()).toHaveLength(1);
+  });
+
+  test("not a website that points its own name at this computer", async () => {
+    const { url } = await pages();
+    const { port, pathname, search } = new URL(url);
+    const answer = await new Promise<string>((done) => {
+      let text = "";
+      const socket = connect(Number(port), "127.0.0.1", () => socket.write(`GET ${pathname}${search} HTTP/1.1\r\nHost: evil.example:${port}\r\nConnection: close\r\n\r\n`));
+      socket.on("data", (d) => (text += d)).once("close", () => done(text));
+    });
+    expect(answer).toMatch(/^HTTP\/1\.1 403/);
+  });
+});
+
+test("a key that's good for only one of the two interfaces isn't kept", async () => {
+  const { fake, store, url, origin } = await pages();
+  const send = async () => (await fetch(url, { method: "POST", body: new URLSearchParams({ action: "key", key: KEY }), headers: { Origin: origin } })).text();
+  for (const part of ["/geocoding/", "/routing/"]) {
+    fake.instead = (h) => (h.path.startsWith(part) ? { status: 401 } : undefined);
+    expect(await send()).toContain("Digitransit doesn&#39;t know this key");
+    expect(store.key()).toBeUndefined();
+  }
+  fake.instead = () => undefined;
+  expect(await send()).toContain("Your key works");
+  expect(store.key()).toBe(KEY);
+});
+
+test("tells the assistant that a page has opened, and keeps one address for the same page", async () => {
+  const { local, opened, url } = await pages();
+  const said = await local.tell("key");
+  expect(opened).toEqual([url, `${url}&show=key`]);
+  expect(said).toContain(`${url}&show=key`);
+  expect(said).toContain("explains how to get the free key and takes it");
+  expect(await local.tell("places")).toContain("save and delete places");
+});

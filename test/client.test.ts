@@ -140,11 +140,14 @@ test("what's kept: the key and the places, and nothing after deleting", () => {
 
 test("there's room for 30 places", () => {
   const store: Store = openStore(temporaryFolder());
-  const one = { name: "x", address: "x", lat: 60, lon: 25 };
-  for (let i = 0; i < MOST_PLACES; i++) expect(store.addPlace(one)).toBe(true);
-  expect(store.addPlace(one)).toBe(false);
-  store.removePlace(3);
-  expect(store.addPlace(one)).toBe(true);
+  const one = (name: string, address = "x") => ({ name, address, lat: 60, lon: 25 });
+  for (let i = 0; i < MOST_PLACES; i++) expect(store.addPlace(one(`n${i}`))).toBe(true);
+  expect(store.addPlace(one("another"))).toBe(false);
+  // The same name again takes the older one's room
+  expect(store.addPlace(one("N3", "after moving"))).toBe(true);
+  expect(store.places().filter((p) => p.name.toLowerCase() === "n3")).toMatchObject([{ address: "after moving" }]);
+  store.removePlace(5);
+  expect(store.addPlace(one("another"))).toBe(true);
   store.close();
 });
 

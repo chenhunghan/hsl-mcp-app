@@ -12,7 +12,7 @@ import { STOP_BY_ID } from "./digitransit/queries.js";
 import { type Hub, HUBS } from "./hubs.js";
 import { ELSEWHERE, FAR, isAround, isInRegion, metres, REGION, TOWNS } from "./region.js";
 import type { Store } from "./store.js";
-import { Tell } from "./tell.js";
+import { NotFound, Outside, Tell } from "./tell.js";
 
 export interface Place extends Point {
   /** What it is, in a word or two: "station", "stop H1234", "address" */
@@ -203,7 +203,7 @@ export class Places {
       const [lat, lon] = [Number(a), Number(b)];
       if (!isAround(lat, lon)) {
         if (isAround(lon, lat)) throw new Tell(`"${said}" has longitude first. Give latitude first: ${b},${a}`);
-        throw new Tell(`"${said}" is outside ${REGION}. Nothing was looked up. ${ELSEWHERE}`);
+        throw new Outside(`"${said}" is outside ${REGION}. Nothing was looked up. ${ELSEWHERE}`);
       }
       if (label) return one({ label, lat, lon, kind: "point", what: "point" });
       const near = await addressAt(this.client, lat, lon, language);
@@ -212,7 +212,7 @@ export class Places {
 
     if (/^(HSL|HSLlautta|Sipoo):\S+$/i.test(said)) {
       const place = await this.byId(said, language);
-      if (!place) throw new Tell(`There's no stop or station with the id ${said}. Look for it by its name.`);
+      if (!place) throw new NotFound(`There's no stop or station with the id ${said}. Look for it by its name.`);
       return one({ ...place, exact: true });
     }
 
@@ -221,14 +221,14 @@ export class Places {
     if (code) {
       const wanted = `${code[1]}${code[2]}`.toUpperCase();
       const hit = (await this.stops(wanted, language)).find((h) => h.code?.toUpperCase() === wanted);
-      if (!hit) throw new Tell(`There's no stop with the code ${wanted}. Check it with the person, or look for the stop by its name.`);
+      if (!hit) throw new NotFound(`There's no stop with the code ${wanted}. Check it with the person, or look for the stop by its name.`);
       return one({ ...(await this.signed(placeOf(hit), hit, language)), exact: true });
     }
 
     const own = OWN.find((words) => words.includes(fold(said).replace(/^(my|the) /, "")));
     if (own) {
       const names = this.store.places().map((p) => p.name);
-      throw new Tell(`No place is saved for "${said}"${names.length ? `. Saved: ${names.join(", ")}` : ""}. Ask the person for the address, or tell them that they can save the place on this server's own page: use hsl_settings.`);
+      throw new NotFound(`No place is saved for "${said}"${names.length ? `. Saved: ${names.join(", ")}` : ""}. Ask the person for the address, or tell them that they can save the place on this server's own page: use hsl_settings.`);
     }
     return undefined;
   }
@@ -285,7 +285,7 @@ export class Places {
   private async byName(said: string, language: Language, stopsFirst: boolean): Promise<Resolved> {
     const asked = takeApart(said);
     const [head] = asked.heads as [string];
-    const outside = (what: string) => new Tell(`"${said}" is ${what}outside ${REGION}. This server knows only that region, so nothing was looked up for it. ${ELSEWHERE}`);
+    const outside = (what: string) => new Outside(`"${said}" is ${what}outside ${REGION}. This server knows only that region, so nothing was looked up for it. ${ELSEWHERE}`);
     if (asked.area.some((a) => FAR.has(fold(a))) || (!asked.area.length && asked.heads.some((h) => FAR.has(h)))) throw outside("");
     const hub = HUBS.find((h) => h.said.includes(fold([head, ...asked.area].join(" "))));
     const known = hub && (await this.byHub(hub, language, stopsFirst));
@@ -305,7 +305,7 @@ export class Places {
     if (!asked.area.length && TOWN_NAMES.has(head)) {
       const centre = TOWN_NAMES.get(head)![0] === "helsinki" ? await this.byHub(HUBS[0]!, language, stopsFirst) : undefined;
       const named = [...(centre && "place" in centre ? [centre.place] : []), ...(level === 3 ? fitting.filter((h) => h.layer === "station").map(placeOf) : [])];
-      if (!named.length) throw new Tell(`"${said}" is a whole town. Ask the person where in it.`);
+      if (!named.length) throw new NotFound(`"${said}" is a whole town. Ask the person where in it.`);
       return { asked: said, choices: named, why: "That's a whole town. If the person didn't say where in it, ask. Its station" };
     }
     if (level < 3) {
@@ -315,7 +315,7 @@ export class Places {
     }
     if (level < 2) {
       const alike = apart(hits.filter((h) => Math.max(...namesOf(h).flatMap((n) => asked.heads.map((a) => likeness(n, a)))) >= 0.6));
-      if (!alike.length) throw new Tell(`Nothing called "${said}" was found in ${REGION}. Check the spelling with the person, or ask for a street address with the town. ${ELSEWHERE}`);
+      if (!alike.length) throw new NotFound(`Nothing called "${said}" was found in ${REGION}. Check the spelling with the person, or ask for a street address with the town. ${ELSEWHERE}`);
       return choices(alike, "Nothing has this name. These only look like it");
     }
 

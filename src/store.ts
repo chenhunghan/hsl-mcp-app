@@ -1,6 +1,7 @@
 /** What's kept, in one SQLite database (database.ts): the key, the saved places, and when Digitransit refused. Nothing about journeys. */
 import type { Box, Database } from "./database.js";
 import type { Memory, Refusal } from "./digitransit/client.js";
+import { fold } from "./places.js";
 
 export interface NewPlace {
   /** What the person calls it */
@@ -65,9 +66,10 @@ export class Store implements Memory {
       return text === undefined ? [] : [{ ...(JSON.parse(text) as NewPlace), n: Number(n) }];
     });
   }
-  /** False when there's no room for more. */
+  /** One name is one place: sent twice, or anew after moving, the last one counts. False when there's no room for more. */
   addPlace(place: NewPlace): boolean {
     return this.db.whole(() => {
+      for (const { n, name } of this.places()) if (fold(name) === fold(place.name)) this.removePlace(n);
       if (this.places().length >= MOST_PLACES) return false;
       this.db.run("INSERT INTO places (place) VALUES (?)", this.hidden(JSON.stringify(place)));
       return true;

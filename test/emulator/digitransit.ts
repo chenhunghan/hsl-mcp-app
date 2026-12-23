@@ -75,7 +75,7 @@ export class FakeDigitransit {
   /** Each ride with a ticket of its own, as when no single one is good for all */
   ticketPerRide = false;
   /** An answer in place of its own */
-  instead: (h: Heard) => Instead | "hang up" | undefined = () => undefined;
+  instead: (h: Heard) => Instead | "hang up" | "never" | undefined = () => undefined;
   private server: Server | undefined;
 
   get url(): string {
@@ -112,6 +112,7 @@ export class FakeDigitransit {
       if (req.headers["digitransit-subscription-key"] !== this.key) return send(401, '{ "statusCode": 401, "message": "Access denied due to invalid subscription key. Make sure to provide a valid key for an active subscription." }');
       const other = this.instead(h);
       if (other === "hang up") return void req.socket.destroy();
+      if (other === "never") return;
       if (other) return send(other.status, other.body ?? "", other.headers);
       if (h.method === "POST" && url.pathname === "/routing/v2/hsl/gtfs/v1") return send(200, await this.graph(asked.query ?? "", h));
       if (url.pathname === "/geocoding/v1/search") return send(200, this.search(url.searchParams));
