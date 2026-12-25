@@ -185,6 +185,20 @@ test("an empty time is none, and the other one counts", async () => {
   expect(await asked({ leave_at: "", arrive_by: "" })).toBe("leave now");
 });
 
+test("arrive by: no journey that has left, and it's said when it's too late", async () => {
+  const { call, fake } = await assistant();
+  const plan = (to: string, arrive_by: string) => call("hsl_plan_journey", { from: "Töölöntori", to, arrive_by, options: 5 });
+  // The planner knows no clock: it gives those that are there in time, whether they've left or not
+  expect(await plan("Helsinki Airport", "17:20")).toEqual({ isError: true, text: "It's now Wed 23 Dec 2026, 16:52 in Helsinki.\nIt's too late to be there by 17:20: the last journey that arrives in time began at 16:29. Ask again without arrive_by for the quickest one now." });
+  const { text } = await plan("Helsinki Airport", "17:50");
+  const starts = options(text).map((l) => /at (\d\d:\d\d)/.exec(l)![1]!);
+  expect(starts.length).toBeGreaterThan(0);
+  for (const start of starts) expect(start >= "16:52", text).toBe(true);
+  // Late, so it can still be caught
+  fake.late["M1 16:36"] = 240;
+  expect(options((await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", arrive_by: "17:06" })).text).join()).toContain("Metro M1 leaves Kamppi at 16:56");
+});
+
 test("on foot all the way is said too, and alone when there's no ride", async () => {
   const { call } = await assistant();
   const { text } = await call("hsl_plan_journey", { from: "Kamppi", to: "Kauppatori" });
