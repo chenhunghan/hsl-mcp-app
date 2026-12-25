@@ -104,6 +104,13 @@ test("a pause that one assistant met isn't ended by an answer that another one w
   for (const store of stores) store.close();
 });
 
+test("a refusal whose page breaks off is one all the same", async () => {
+  const { fake, call } = await assistant();
+  fake.instead = () => ({ status: 429, headers: { "Content-Length": "100", Connection: "close" }, body: "{" });
+  for (let i = 0; i < 2; i++) expect((await call("hsl_disruptions")).text).toContain("(status 429)");
+  expect(fake.heard).toHaveLength(1);
+});
+
 test("a second refusal never makes the pause shorter", async () => {
   const { store } = await parts();
   const { waiting, send } = byHand();

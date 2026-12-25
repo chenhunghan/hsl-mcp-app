@@ -1,13 +1,14 @@
 /** Someone's own server: the built Worker with its settings from wrangler.jsonc, whose requests all go to an imitated Digitransit. */
 import { createHash, randomBytes } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
+import { request } from "node:http";
 import { join } from "node:path";
 import { Client, type ClientOptions, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { Miniflare, type MiniflareOptions } from "miniflare";
 import { unstable_readConfig } from "wrangler";
 import { FakeDigitransit, KEY } from "../emulator/digitransit.js";
 import { WORKER } from "./build.js";
-import { later, temporaryFolder } from "./setup.js";
+import { later, temporaryFolder, until } from "./setup.js";
 
 export const PIN = "2468";
 export const CLAUDE = "https://claude.ai/api/mcp/auth_callback";
@@ -23,14 +24,16 @@ export class ${object} extends Real {
   }
 }`;
 
-/** … whose handler marks what it sends with `X-Way`, or is gone after so many requests */
-const showing = (object: string, lasts: number) => `import server, { ${object} as Real } from "./index.js";
+/** … whose handler marks what it sends with `X-Way`, and is gone after so many requests, or when an answer isn't there in time */
+const showing = (object: string, lasts: number, waits: number) => `import server, { ${object} as Real } from "./index.js";
 export default server;
 let left = ${lasts};
 const over = (relay) => Object.assign(
   async (method, url, headers, body) => {
     if (left-- <= 0) throw new Error("The handler is gone");
-    return relay(method, url, { ...headers, "X-Way": "handler" }, body);
+    let timer;
+    const gone = new Promise((_, no) => (timer = setTimeout(() => ((left = 0), no(new Error("The handler is gone"))), ${waits})));
+    return Promise.race([relay(method, url, { ...headers, "X-Way": "handler" }, body), gone]).finally(() => clearTimeout(timer));
   },
   { dup: () => over(relay.dup()), [Symbol.dispose]: () => relay[Symbol.dispose]() },
 );
@@ -40,14 +43,14 @@ export class ${object} extends Real {
   look(name, address, language, relay) { return super.look(name, address, language, over(relay)); }
 }`;
 
-export async function server({ bindings = {}, folder = temporaryFolder(), tells = false, lasts }: { bindings?: Record<string, string>; folder?: string; tells?: boolean; lasts?: number } = {}) {
+export async function server({ bindings = {}, folder = temporaryFolder(), tells = false, lasts, waits = 60_000 }: { bindings?: Record<string, string>; folder?: string; tells?: boolean; lasts?: number; waits?: number } = {}) {
   const fake = new FakeDigitransit();
   /** Whatever it writes to its log */
   const logs: string[] = [];
   const config = unstable_readConfig({ config: "wrangler.jsonc" });
   const modules = Object.fromEntries(readdirSync(WORKER).flatMap((f) => (/\.(js|yml)$/.test(f) ? [[f, { type: f.endsWith(".js") ? "esm" : "text", contents: readFileSync(join(WORKER, f), "utf8") }]] : [])));
   const object = config.durable_objects.bindings[0]!.class_name;
-  const around = tells ? telling(object) : lasts !== undefined ? showing(object, lasts) : undefined;
+  const around = tells ? telling(object) : lasts !== undefined ? showing(object, lasts, waits) : undefined;
   if (around) modules["around.js"] = { type: "esm", contents: around };
   const options = {
     host: "127.0.0.1",
@@ -69,7 +72,7 @@ export async function server({ bindings = {}, folder = temporaryFolder(), tells 
           exports: Object.fromEntries(config.durable_objects.bindings.map((b) => [b.class_name, { type: "durable-object", storage: "sqlite" }])),
         },
         // Real connections, so that one that breaks off does so here too
-        dev: { outboundService: { type: "node-handler", handler: fake.handle } },
+        dev: { outboundService: { type: "node-handler", handler: fake.handle }, unsafeDirectSockets: [{ host: "127.0.0.1", port: 0 }] },
       },
     ],
   } as unknown as MiniflareOptions;
@@ -142,6 +145,17 @@ export async function server({ bindings = {}, folder = temporaryFolder(), tells 
     asking,
     connect,
     assistant,
+    /** Sends this and breaks the connection off once `asked` is true. Past Miniflare, which goes on with a request whose sender has left */
+    async hangUp(path: string, { headers, body }: RequestInit, asked: () => boolean): Promise<void> {
+      const url = new URL(path, await mf.unsafeGetDirectURL());
+      // Tokens are for the server's usual address
+      const left = request(url.href, { method: "POST", headers: { ...Object.fromEntries(new Headers(headers)), Host: new URL(origin).host } }).on("error", () => undefined);
+      left.end(String(body));
+      await until("the service to be asked", asked);
+      left.socket!.resetAndDestroy();
+      // Long enough for the server to notice
+      await new Promise((r) => setTimeout(r, 300));
+    },
     /** The person enters the PIN for the settings */
     open: () => send("/settings", { pin: PIN, to: "/settings" }),
     /** The person enters the PIN and puts in their key */

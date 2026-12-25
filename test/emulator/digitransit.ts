@@ -44,7 +44,8 @@ export interface Alert {
   unknown?: number;
 }
 type Lang = "fi" | "sv" | "en";
-type Instead = { status: number; body?: string; headers?: Record<string, string> };
+/** `stops`: its page begins and never ends */
+type Instead = { status: number; body?: string; headers?: Record<string, string>; stops?: boolean };
 type Other = Instead | "hang up" | "never" | undefined;
 
 const metres = (a: { lat: number; lon: number }, b: { lat: number; lon: number }) => Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 55_400);
@@ -116,6 +117,7 @@ export class FakeDigitransit {
       const other = await this.instead(h);
       if (other === "hang up") return void req.socket.destroy();
       if (other === "never") return;
+      if (other?.stops) return void res.writeHead(other.status, other.headers).write("{");
       if (other) return send(other.status, other.body ?? "", other.headers);
       if (h.method === "POST" && url.pathname === "/routing/v2/hsl/gtfs/v1") return send(200, await this.graph(asked.query ?? "", h));
       if (url.pathname === "/geocoding/v1/search") return send(200, this.search(url.searchParams));

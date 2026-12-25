@@ -18,7 +18,7 @@ export function visit<T>(env: Env, call: (object: ReturnType<typeof mine>, relay
   let letGo = (): void => undefined;
   // An assistant that gives up doesn't cut it off: Cloudflare keeps the handler for up to 30 more seconds
   waitUntil(new Promise<void>((resolve) => (letGo = resolve)));
-  const relay: Relay = (method, url, ...rest) => fetchOnce(method, new URL(url), ...rest).catch(() => undefined);
+  const relay: Relay = (method, url, headers, body) => fetchOnce(method, new URL(url), headers, body, () => false).catch(() => undefined);
   return call(mine(env), Object.assign(relay, { [Symbol.dispose]: letGo }));
 }
 
@@ -49,11 +49,12 @@ const MARGIN_MS = 5_000;
 /**
  * From the object itself when there's no handler: for a page of the version
  * before an update, and once the handler is gone, long after its assistant. A
- * request that was with it then is sent again, once: all of them only read.
+ * request that was with it then is sent again, once, and counts again: all of
+ * them only read.
  */
-export const relayed: Send = async (method, url, ...rest) => {
+export const relayed: Send = async (method, url, headers, body, again) => {
   const way = current.getStore();
-  if (!way?.relay) return fetchOnce(method, url, ...rest);
+  if (!way?.relay) return fetchOnce(method, url, headers, body, again);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const lost = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => {
@@ -63,10 +64,11 @@ export const relayed: Send = async (method, url, ...rest) => {
   });
   let answer: Answer | undefined;
   try {
-    answer = await Promise.race([way.relay(method, url.href, ...rest), lost]);
+    answer = await Promise.race([way.relay(method, url.href, headers, body), lost]);
   } catch {
     way.relay = undefined;
-    return fetchOnce(method, url, ...rest);
+    if (!again()) throw new NoAnswer();
+    return fetchOnce(method, url, headers, body, again);
   } finally {
     clearTimeout(timer);
   }
