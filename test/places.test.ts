@@ -141,6 +141,18 @@ test("a saved place is found by the name it was given, with or without 'my' and 
   expect(fake.heard).toHaveLength(0);
 });
 
+test("a name can be a sign only", async () => {
+  const { find, store } = await finder();
+  for (const name of ["🏠", "❤️"]) store.addPlace({ name, address: "Runeberginkatu 50, Helsinki", lat: 60.1804, lon: 24.9218 });
+  expect(store.places().map((p) => p.name)).toEqual(["🏠", "❤️"]);
+  expect(await find("❤️")).toMatchObject({ is: "❤️", kind: "saved" });
+  // None of them is meant
+  await expect(find("🚲")).rejects.toThrow("Nothing called");
+  // The same one again is still one place
+  store.addPlace({ name: " 🏠 ", address: "Asematie 1, Vantaa", lat: 60.2924, lon: 25.0428 });
+  expect(store.places().map((p) => p.address)).toEqual(["Runeberginkatu 50, Helsinki", "Asematie 1, Vantaa"]);
+});
+
 test("the same name again within a day asks nobody", async () => {
   const { find, fake, time } = await finder();
   await find("Kamppi");
