@@ -134,6 +134,12 @@ test("the metro, the trams or a line in a person's own words: no all-clear while
   const { text } = await call("hsl_disruptions", { line: "Jokeri" });
   expect(text).toContain('"Jokeri" isn\'t the name of a line');
   expect(text).not.toContain("no disruptions");
+  // Also when there's something to tell for all
+  fake.alerts = [strike()];
+  const { text: both } = await call("hsl_disruptions", { line: "Jokeri" });
+  expect(both).toContain('"Jokeri" isn\'t the name of a line');
+  expect(both).toContain("- SEVERE: all traffic: ");
+  expect(both).not.toContain("for line Jokeri");
 });
 
 test("what's wrong at a stop is said with its departures, and HSL's words stay on one line", async () => {

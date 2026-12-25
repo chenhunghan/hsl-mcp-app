@@ -30,15 +30,15 @@ export async function disruptions(client: Digitransit, { line, limit, language }
     return `- ${a.alertSeverityLevel === "SEVERE" ? "SEVERE: " : ""}${about.length ? `${listed(about)}: ` : ""}${text}`;
   });
   const which = wanted ? ` for ${linesInWords(wanted, line!)}` : "";
-  // A word that no sign shows: that nothing was found then says nothing
-  const isName = !wanted || "mode" in wanted || wanted.names.some((n) => /^\p{L}$|\d/u.test(n));
+  // A word that no sign shows: what's found or not found then says nothing about it
+  const isName = !wanted || "mode" in wanted || wanted.names.some((n) => /^\p{L}$|\d/u.test(n)) || current.some(isOwn);
   return [
     header(now),
-    groups.some(isTrouble)
-      ? `Disruptions${which || " in HSL's region"} now and in the next 24 hours, the worst first:`
-      : isName
-        ? `HSL tells of no disruptions${which} now or in the next 24 hours.`
-        : `"${line}" isn't the name of a line, so whether something is wrong with it isn't known. Ask with the number or letter that's on the vehicle, or without a line.`,
+    !isName
+      ? `"${line}" isn't the name of a line, so whether something is wrong with it isn't known. Ask with the number or letter that's on the vehicle, or without a line.`
+      : groups.some(isTrouble)
+        ? `Disruptions${which || " in HSL's region"} now and in the next 24 hours, the worst first:`
+        : `HSL tells of no disruptions${which} now or in the next 24 hours.`,
     ...texts,
     ...(groups.length > limit ? [`${groups.length - limit} more. Ask for one line, or with a higher limit.`] : []),
     `Single cancelled departures aren't always listed here: hsl_departures shows them for a stop. Checked at ${clock(now)}.`,
