@@ -151,15 +151,26 @@ test("asked about a line, a closed stop or station of it is told, though HSL nam
   // The line's own come before those of a stop that are no worse
   fake.alerts = [{ ...closed, severity: "WARNING" }, { ...noMetro, severity: "WARNING" }];
   expect((await call("hsl_disruptions", { line: "M1" })).text).toMatch(/- metro M1, metro M2: .*\n- stop Kamppi/);
-  // The planner gives no lines for a whole station, so that's no all-clear
+  // A whole station has no lines of its own, but its platforms do
   fake.alerts = [{ ...closed, stops: ["HSL:1000102"] }];
+  for (const line of ["metro", "M1"]) expect((await call("hsl_disruptions", { line })).text).toContain("the worst first:\n- SEVERE: stop Kampin metroasema: Kamppi metro station is closed.");
+  for (const line of ["4", "tram", "18"]) expect((await call("hsl_disruptions", { line })).text).toMatch(/HSL tells of no disruptions for .* hours\.\nSingle/);
+  // Where no platform has any either, there's no all-clear
+  fake.alerts = [{ ...closed, stops: ["HSL:4000003"] }];
   const { text } = await call("hsl_disruptions", { line: "metro" });
   expect(text).toContain("Whether something is wrong with the metro lines isn't known: 1 notice is about a stop whose lines aren't known. Ask without a line to see it.\nSingle");
   expect(text).not.toContain("no disruptions");
   // Beside what is known of the line, it's said too
   fake.alerts.push(noMetro);
   expect((await call("hsl_disruptions", { line: "metro" })).text).toMatch(/^- SEVERE: metro M1, metro M2: .*\n1 notice is about a stop whose lines aren't known\./m);
-  expect((await call("hsl_disruptions")).text).toContain("- SEVERE: stop Kampin metroasema: Kamppi metro station is closed.");
+});
+
+test("a notice about a line at one stop is told for that line only, with the stop", async () => {
+  const { call, fake } = await assistant();
+  fake.alerts = [{ header: { en: "Skipped" }, text: { fi: "Ei pysähdy.", en: "Bus 18 doesn't stop here." }, from: THEN - HOUR, to: THEN + HOUR, lineAtStop: [["H1309", "18"]] }];
+  for (const line of ["18", "bus", undefined]) expect((await call("hsl_disruptions", line ? { line } : {})).text, line).toContain("- bus 18 at Töölöntori (stop H1309): Bus 18 doesn't stop here.");
+  // Tram 4 stops there too
+  expect((await call("hsl_disruptions", { line: "4" })).text).toMatch(/HSL tells of no disruptions for line 4 .*\nSingle/);
 });
 
 test("one text for two times is told once, with both", async () => {

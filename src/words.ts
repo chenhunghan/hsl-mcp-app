@@ -35,7 +35,7 @@ export const isLine = (wanted: LineWanted, { shortName, longName, mode }: Route)
 export const linesInWords = (wanted: LineWanted, said: string): string => ("mode" in wanted ? `the ${MODES[wanted.mode]} lines` : `line ${said}`);
 
 /** "Töölöntori (stop H1309)", "Lentoasema (V0531, platform 1)" */
-export function stopName(stop: Pick<StopInfo, "name" | "code" | "platformCode">): string {
+export function stopName(stop: Pick<StopInfo, "name" | "code"> & Partial<Pick<StopInfo, "platformCode">>): string {
   const signs = [stop.code && (stop.platformCode ? stop.code : `stop ${stop.code}`), stop.platformCode && `platform ${stop.platformCode}`].filter(Boolean);
   return signs.length ? `${stop.name} (${signs.join(", ")})` : stop.name;
 }

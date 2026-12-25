@@ -36,6 +36,8 @@ export interface Alert {
   /** Names of lines, and codes of stops or ids of stations */
   lines?: string[];
   stops?: string[];
+  /** A line at one stop only: the stop's code and the line's name */
+  lineAtStop?: [string, string][];
   /** About all of HSL's traffic: it comes with every ride */
   everything?: boolean;
   /** How many things it names that the planner doesn't know */
@@ -217,6 +219,7 @@ export class FakeDigitransit {
       entities: () => [
         ...(a.lines ?? []).map((name) => ({ __typename: "Route", shortName: name, mode: LINES.find((l) => l.name === name)?.mode ?? "BUS" })),
         ...(a.stops ?? []).map((code) => ({ __typename: "Stop", ...(STOPS_BY_CODE.has(code) ? this.stopFor(STOPS_BY_CODE.get(code)!, lang) : this.stationFor(code, lang)) })),
+        ...(a.lineAtStop ?? []).map(([code, name]) => ({ __typename: "StopOnRoute", stop: this.stopFor(STOPS_BY_CODE.get(code)!, lang), route: { __typename: "Route", shortName: name, mode: LINES.find((l) => l.name === name)!.mode } })),
         ...(a.everything ? [{ __typename: "Agency", name: "Helsingin seudun liikenne" }] : []),
         ...(a.unknown ? Array.from({ length: a.unknown }, () => ({ __typename: "Unknown", description: null })) : []),
       ],
@@ -225,7 +228,7 @@ export class FakeDigitransit {
 
   private stationFor(id: string, lang: string) {
     const s = STATIONS.find((x) => x.id === id);
-    return s && { __typename: "Stop", gtfsId: s.id, name: lang === "sv" ? s.sv : s.name, code: null, platformCode: null, zoneId: null, lat: s.lat, lon: s.lon, parentStation: null };
+    return s && { __typename: "Stop", gtfsId: s.id, name: lang === "sv" ? s.sv : s.name, code: null, platformCode: null, zoneId: null, lat: s.lat, lon: s.lon, parentStation: null, routes: null, stops: () => STOPS.filter((x) => x.station === s.id).map((x) => this.stopFor(x, lang as Lang)) };
   }
   private stopFor(s: Stop, lang: Lang): Record<string, unknown> {
     type Which = { startTime: number; timeRange: number; numberOfDepartures: number; omitCanceled: boolean };

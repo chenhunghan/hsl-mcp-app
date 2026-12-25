@@ -2,7 +2,7 @@
 import type { Digitransit, Language } from "./digitransit/client.js";
 import { ALERTS, type NamedAlert } from "./digitransit/queries.js";
 import { clock } from "./time.js";
-import { alertText, alertTime, bySeverity, credit, FOR_ALL, header, isForAll, isLine, lineOf, lineWanted, linesInWords, listed, once } from "./words.js";
+import { alertText, alertTime, bySeverity, credit, FOR_ALL, header, isForAll, isLine, lineOf, lineWanted, linesInWords, listed, once, stopName } from "./words.js";
 
 export interface DisruptionWish {
   line?: string | undefined;
@@ -12,6 +12,9 @@ export interface DisruptionWish {
 
 /** Disruptions that begin later today or tomorrow are worth knowing too */
 const AHEAD = 24 * 3_600_000;
+
+/** The lines that a stop, a station or a line's one stop concerns */
+const linesOf = (e: NamedAlert["entities"][number]) => [...e.routes, ...e.stops.flatMap((s) => s.routes), ...(e.route ? [e.route] : [])];
 
 const MOST_TIMES = 3;
 /** One text can come for several times, such as two nights: "until …; from … until …" */
@@ -27,10 +30,10 @@ export async function disruptions(client: Digitransit, { line, limit, language }
   const wanted = line === undefined ? undefined : lineWanted(line);
   const isNamed = (a: NamedAlert) => !wanted || a.entities.some((e) => isLine(wanted, e));
   // A closed stop or station concerns its lines, and HSL may name only the stop
-  const isOwn = (a: NamedAlert) => isNamed(a) || a.entities.some((e) => e.routes.some((r) => isLine(wanted!, r)));
+  const isOwn = (a: NamedAlert) => isNamed(a) || a.entities.some((e) => linesOf(e).some((r) => isLine(wanted!, r)));
   const inTime = alerts.filter((a) => (a.effectiveEndDate ?? Infinity) * 1000 >= now && (a.effectiveStartDate ?? 0) * 1000 <= now + AHEAD);
   const current = inTime.filter((a) => isOwn(a) || isForAll(a));
-  const unsure = once(inTime.filter((a) => !current.includes(a) && a.entities.some((e) => e.__typename === "Stop" && !e.routes.length))).length;
+  const unsure = once(inTime.filter((a) => !current.includes(a) && a.entities.some((e) => e.__typename === "Stop" && !linesOf(e).length))).length;
   // Christmas timetables for all are no trouble with this line, and a strike of all is
   const isTrouble = (g: NamedAlert[]) => g.some((a) => isOwn(a) || a.alertSeverityLevel !== "INFO");
   const groups = once(current).toSorted((g, h) => Number(isTrouble(h)) - Number(isTrouble(g)) || bySeverity(g[0]!, h[0]!) || Number(h.some(isNamed)) - Number(g.some(isNamed)) || (g[0]!.effectiveStartDate ?? 0) - (h[0]!.effectiveStartDate ?? 0));
@@ -41,7 +44,7 @@ export async function disruptions(client: Digitransit, { line, limit, language }
     const time = timesOf(g, now);
     const text = `${alertText(a, 260, language)}${time ? ` (${time})` : ""}`;
     if (!isTrouble(g)) return `HSL's notice for ${FOR_ALL}: ${text}`;
-    const about = [...new Set(g.flatMap((x) => x.entities).flatMap((e) => (e.__typename === "Agency" ? [FOR_ALL] : e.shortName ? [lineOf(e.mode, e)] : e.name ? [`stop ${e.name}${e.code ? ` ${e.code}` : ""}`] : [])))];
+    const about = [...new Set(g.flatMap((x) => x.entities).flatMap((e) => (e.__typename === "Agency" ? [FOR_ALL] : e.shortName ? [lineOf(e.mode, e)] : e.route && e.stop ? [`${lineOf(e.route.mode, e.route)} at ${stopName(e.stop)}`] : e.name ? [`stop ${e.name}${e.code ? ` ${e.code}` : ""}`] : [])))];
     return `- ${a.alertSeverityLevel === "SEVERE" ? "SEVERE: " : ""}${about.length ? `${listed(about)}: ` : ""}${text}`;
   });
   const which = wanted ? ` for ${linesInWords(wanted, line!)}` : "";

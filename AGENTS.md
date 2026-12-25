@@ -51,7 +51,7 @@ Seen on the real one on 23 December 2026 ([what the probe printed](test/emulator
 Read in the code that HSL publishes, on 25 December 2026, and not seen yet:
 
 - A notice for everything, such as a strike, names the agency and mostly no line. One for the metro names its lines, never the metro. A stop's own notices hold neither, so `departures.ts` asks for all of them.
-- A notice about a stop doesn't have to name its lines. `ALERTS` asks for them (`Stop.routes`; a whole station has none, and then the answer says that it isn't known), so that a closed station isn't kept from who asks about the metro.
+- A notice about a stop doesn't have to name its lines. `ALERTS` asks for them (`Stop.routes`; a whole station has none, but its platforms in `stops` do). One about a line at one stop names both (`StopOnRoute`). Where no line is known, there's no all-clear.
 - The planner has no clock. With "arrive by" it gives the latest arrivals, also of journeys that have left already: `journey.ts` leaves those out.
 
 Still a guess, until the probe has asked: the places in `hubs.ts` other than those two, "leave now" compared with the page, and what a 403 or 429 looks like.
