@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.3.1...hsl-mcp-app-v0.4.0) (2026-12-25)
+
+
+### Features
+
+* ask Digitransit from Finland ([#11](https://github.com/chenhunghan/hsl-mcp-app/issues/11)) ([77fe4f1](https://github.com/chenhunghan/hsl-mcp-app/commit/77fe4f1e3cbe90d4cd6405bb77e870fb0b2b86ab))
+
 ## [0.3.1](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.3.0...hsl-mcp-app-v0.3.1) (2026-12-25)
 
 
