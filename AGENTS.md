@@ -69,6 +69,7 @@ After a new run of the probe, keep what it printed in `test/emulator` (it holds 
 - Whatever a tool says must be the same in both versions: `test/worker/assistants.test.ts` asks both. The same goes for the pages: `test/support/our-pages.ts`.
 - Every question is checked against the planner's published schema (`test/emulator/opentripplanner`), and the imitation refuses what the schema doesn't allow.
 - Times with their date and in Helsinki, always. Midnight in timetables is noon minus 12 hours.
+- The server has no schedule and no background work of its own. A call from an assistant, also from a routine, is a person's use: never tell assistants to keep from routines.
 - Answers are short and can be passed on as they are. The tests measure them.
 - Tests stay on this computer (`test/support/offline.mjs` for Node.js, `--host-resolver-rules` for the browser, whose routes don't stop redirects), and wait for a result, not for a time.
 - Each rule has a test that fails without it.

@@ -138,6 +138,20 @@ describe("the same as on a person's own computer", () => {
     expect(asked(there.fake)).toEqual(asked(here.fake));
   }, 120_000);
 
+  test("assistants are told to be proactive, and nothing keeps them from routines", async () => {
+    const [here, there] = [await computer(), await server()];
+    const guide = await (await there.get("/muse.md")).text();
+    for (const text of [(await here.assistant()).getInstructions()!, guide]) {
+      expect(text).toMatch(/be proactive/i);
+      expect(text).toMatch(/without asking first/);
+      expect(text).toMatch(/offer a routine/i);
+      expect(text).toMatch(/shortly before/);
+      expect(text).not.toMatch(/(no|never|not in|don't .*) (a )?(routine|schedule|summar)|just asked|only when (they|the person|the user) asks?/i);
+    }
+    expect(guide).toMatch(/pause the routine/);
+    expect(guide.split("## Check")[1]).toMatch(/offer .*routine/);
+  });
+
   test("with the newest protocol, and with the one that most assistants still speak", async () => {
     const [here, there] = [await computer(), await server()];
     await there.putInKey();

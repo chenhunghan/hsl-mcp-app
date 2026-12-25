@@ -104,6 +104,7 @@ It only reads. It can't buy tickets.
 ## What's private
 
 - Your key and the addresses you save are entered only on your server's own page. On Cloudflare they're encrypted, and stored and used inside the EU. Nothing is logged.
+- Your server asks Digitransit nothing by itself: only when an assistant uses it, also in a routine you've set up, or when you enter a key or look for a place on its page.
 - Digitransit gets the places you search and the journeys you ask for, with your key.
 - Your assistant, and the company behind it, gets what you ask and what it's told. For a saved place that's its name, the stops nearby, and the link to HSL's Journey Planner, **which holds the location**. It isn't told the address.
 
