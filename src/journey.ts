@@ -68,7 +68,7 @@ export async function journey(client: Digitransit, places: Places, wish: Wish, n
     ...[...from.notes, ...to.notes, ...time.notes].map((n) => `Note: ${n}`),
     ...(rides.length && !isLive ? ["Note: all times are from the timetable, there's no live data for them yet."] : []),
     ...rides.map((r, i) => `\nOption ${i + 1}: ${optionText(r, isLive)}`),
-    ...(walk ? [`\n${rides.length ? "Or on foot all the way" : "On foot all the way, which is better than any ride"}: ${distance(walk.walkDistance ?? 0)}, ${minutesBetween(Date.parse(walk.start), Date.parse(walk.end))} min.`] : []),
+    ...(walk ? [`\n${walkText(walk, rides.length > 0, found)}`] : []),
     "",
     ...gone,
     ...notices,
@@ -154,6 +154,14 @@ function noticesText(rides: ItineraryInfo[], language: Language, now: number): s
     return `${g[0]!.alertSeverityLevel === "INFO" ? "HSL's notice" : "Disruption"} for ${which}: ${alertText(g[0]!, 260, language)}${end ? ` (${end})` : ""}`;
   });
   return groups.length > MOST_NOTICES ? [...lines, `${groups.length - MOST_NOTICES} more: hsl_disruptions tells them.`] : lines;
+}
+
+function walkText(walk: ItineraryInfo, isBesideRides: boolean, { rides, errors }: Found): string {
+  const is = `${distance(walk.walkDistance ?? 0)}, ${minutesBetween(Date.parse(walk.start), Date.parse(walk.end))} min.`;
+  if (isBesideRides) return `Or on foot all the way: ${is}`;
+  // The planner gives the walk whatever the reason is that it has no ride
+  if (errors.some((e) => e.code === "WALKING_BETTER_THAN_TRANSIT")) return `On foot all the way, which is better than any ride: ${is}`;
+  return `On foot all the way: ${is} ${rides.length ? "The rides that arrive in time have left." : "No ride was found for this time."}`;
 }
 
 const tooLateText = ({ at }: Trip, last: number, now: number): string =>
