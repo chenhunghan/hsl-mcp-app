@@ -5,11 +5,11 @@ import { expect, test } from "vitest";
 import { Digitransit } from "../src/digitransit/client.js";
 import { send } from "../src/digitransit/http.js";
 import { HELLO } from "../src/digitransit/queries.js";
-import { MOST_BYTES } from "../src/digitransit/send.js";
+import { MOST_BYTES, type Send } from "../src/digitransit/send.js";
 import { openStore } from "../src/files.js";
 import { MOST_PLACES, Store } from "../src/store.js";
 import { KEY } from "./emulator/digitransit.js";
-import { assistant, onDisk, parts, temporaryFolder, THEN } from "./support/setup.js";
+import { assistant, onDisk, parts, temporaryFolder, THEN, until } from "./support/setup.js";
 
 const plan = { from: "Kamppi", to: "Aalto University" };
 
@@ -56,6 +56,50 @@ test("a key that doesn't work any more is said, and a new one starts afresh", as
   expect((await call("hsl_disruptions")).text).toContain("Digitransit doesn't accept this server's key.");
   store.setKey(fake.key);
   expect((await call("hsl_disruptions")).isError).toBe(false);
+});
+
+/** Each question waits until the test answers it */
+function byHand() {
+  const waiting: ((status: number, retryAfter?: string) => void)[] = [];
+  const send: Send = () => new Promise((done) => waiting.push((status, retryAfter) => done({ status, retryAfter, body: '{"data":{"serviceTimeRange":null}}' })));
+  return { waiting, send };
+}
+
+test("an answer for the key before says nothing about the new one", async () => {
+  const { store } = await parts();
+  const { waiting, send } = byHand();
+  const client = new Digitransit(store, send, { gapMs: 0 });
+  const asked = client.graph(HELLO, {});
+  await until("the question", () => waiting.length === 1);
+  store.setKey("n".repeat(32));
+  waiting[0]!(401);
+  await expect(asked).rejects.toThrow("The key for Digitransit was changed meanwhile. Ask again.");
+  expect(store.refusal()).toBeUndefined();
+});
+
+test("a pause that one assistant met isn't ended by an answer that another one was waiting for", async () => {
+  // Two assistants on one computer are two processes with one file
+  const folder = temporaryFolder();
+  const stores = [openStore(folder), openStore(folder)];
+  const time = { now: THEN };
+  const { waiting, send } = byHand();
+  stores[0]!.setKey(KEY);
+  const [one, other] = stores.map((store) => new Digitransit(store, send, { now: () => time.now, gapMs: 0 })) as [Digitransit, Digitransit];
+  const [first, second] = [one.graph(HELLO, {}), other.graph(HELLO, {})];
+  await until("both questions", () => waiting.length === 2);
+  waiting[0]!(429, "600");
+  await expect(first).rejects.toThrow("before 17:02");
+  waiting[1]!(200);
+  await second;
+  for (const client of [one, other]) await expect(client.graph(HELLO, {})).rejects.toThrow("before 17:02");
+  // After it, the next answer ends it
+  time.now += 601_000;
+  const next = one.graph(HELLO, {});
+  await until("the next question", () => waiting.length === 3);
+  waiting[2]!(200);
+  await next;
+  expect(stores[1]!.refusal()).toBeUndefined();
+  for (const store of stores) store.close();
 });
 
 test("no more than 600 questions in an hour", async () => {

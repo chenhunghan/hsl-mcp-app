@@ -122,6 +122,8 @@ export class Digitransit {
     }
     this.options.heard?.({ ...answer, what, ms: Date.now() - start });
     if (answer.status in PAUSE) {
+      // It's about the key that was sent
+      if (this.memory.key() !== key) throw new Tell("The key for Digitransit was changed meanwhile. Ask again.");
       const times = (this.memory.refusal()?.times ?? 0) + 1;
       const asWanted = Number(answer.retryAfter) * 1000 || 0;
       const pause = Math.min(LONGEST_PAUSE, Math.max(asWanted, PAUSE[answer.status]! * 2 ** Math.min(times - 1, 10)));
@@ -130,7 +132,8 @@ export class Digitransit {
     }
     if (answer.status >= 500) throw new Tell(`Digitransit, which knows HSL's timetables, has a problem now (status ${answer.status}). Try again in a few minutes. Don't answer from memory instead.`);
     if (answer.status !== 200) throw new Unexpected(`status ${answer.status}`);
-    if (this.memory.refusal()) this.memory.setRefusal(undefined);
+    // Another process may have been refused while this one waited
+    if ((this.memory.refusal()?.until ?? Infinity) <= this.now()) this.memory.setRefusal(undefined);
     try {
       return JSON.parse(answer.body);
     } catch {
