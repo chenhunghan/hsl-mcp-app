@@ -63,6 +63,9 @@ const SQUARE = /(?:tori|aukio|puisto|torg|torget|platsen|parken)$/i;
 
 const DAY = 86_400_000;
 
+/** Only the street is known, and not the house. A square is as good as an address */
+export const isMiddle = ({ kind, label }: Place): boolean => kind === "street" && !SQUARE.test(label.replace(/\s*[,(].*$/, ""));
+
 /** The words for a place, taken apart */
 interface Asked {
   /** As it's sent to the place search */
@@ -347,6 +350,7 @@ export class Places {
     // A house number that nobody said would be made up
     const isMadeUp = fitting[0]?.layer === "address" && !/\d/.test(head);
     const first = fitting.length === 1 && !isMadeUp ? fitting[0]! : stations.length === 1 && level === 3 ? stations[0]! : undefined;
+    if (isMadeUp && TOWN_NAMES.has(head) && asked.area.some((a) => /\d/.test(a))) return choices(fitting, "The town was said first, so check that it's the right address");
     if (isMadeUp) return choices(fitting, "It's a street, and the house number is missing. Ask for it. Known on it");
     if (!first) return choices(fitting, level === 3 ? "Several places have this name" : "Several places have it in their name");
     const place = await this.whole(await this.signed(placeOf(first), first, language), language);
@@ -360,7 +364,7 @@ export class Places {
       notes.push(`Nothing is called exactly "${said}". ${inWords(place)} was taken${why}.`);
     }
     if (twin) notes.push(`Another one called that is ${Math.round(metres(first, twin))} m from it: ${placeOf(twin).label}.`);
-    if (place.kind === "street" && !SQUARE.test(first.name)) notes.push(`No house number was given for ${place.label}, so the middle of the street was used. Ask for the number.`);
+    if (isMiddle(place)) notes.push(`No house number was given for ${place.label}, so the middle of the street was used. Ask for the number.`);
     if (asked.postcode && !first.stop && first.postcode && first.postcode !== asked.postcode) notes.push(`What was taken is in ${first.postcode}${first.town ? ` ${first.town}` : ""}, not in ${asked.postcode}.${asked.area.length ? "" : " Check with the person."}`);
     return { place, notes };
   }

@@ -55,7 +55,7 @@ export async function ourPage(setting: Setting, query: URLSearchParams, sent: UR
       await here.keeper.forgetAll();
       return here.show({ title: here.w.deleted, body: end(goLink(here.to(), here.w.back), ask(here.w.deletedQuestion, `${here.restorable ? `${here.w.restorable} ` : ""}${here.w.deletedAnswer}`)) });
     case "name":
-      return value("name") ? where(here, value("name")) : addPlace(here);
+      return value("name") ? where(here, value("name"), undefined, value("address")) : addPlace(here);
     case "look":
       return look(here, value("name"), value("address"));
     case "save":
@@ -158,8 +158,13 @@ async function look(here: Here, name: string, address: string): Promise<Response
   const values = (p: NewPlace) => ({ name, address: p.address, lat: String(p.lat), lon: String(p.lon), stop: p.stop ?? "" });
   const again = form("name", `<button class="quiet">${w.notThis}</button>`, { name });
   const [only, ...others] = found.places;
-  if (only && !others.length) return show({ title: w.isItThis, body: `<p class="say">${escapeHtml(only.address)}</p>${end(form("save", `<button class="go">${w.yes}</button>`, values(only)), again)}` });
-  return show({ title: w.whichOne, body: `<div class="fields">${found.places.map((p) => form("save", choose("chosen", "1", p.address), values(p))).join("")}</div>${end(again)}` });
+  if (only && !others.length) {
+    const say = `<p class="say">${escapeHtml(only.address)}</p>`;
+    // Every journey from there would start at the wrong end of a long street. Some addresses have no number
+    if (only.middle) return show({ title: w.isItThis, body: `${say}<p>${w.middle}</p>${end(form("name", `<button class="go">${w.addNumber}</button>`, { name, address }), form("save", `<button class="quiet">${w.useAnyway}</button>`, values(only)))}` });
+    return show({ title: w.isItThis, body: `${say}${end(form("save", `<button class="go">${w.yes}</button>`, values(only)), again)}` });
+  }
+  return show({ title: w.whichOne, body: `<div class="fields">${found.places.map((p) => form("save", choose("chosen", "1", p.address, p.middle ? w.middle : undefined), values(p))).join("")}</div>${end(again)}` });
 }
 
 async function save(here: Here, sent: URLSearchParams): Promise<Response> {

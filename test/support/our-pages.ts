@@ -40,6 +40,11 @@ export async function everyPage(language: Language, { fake, get, send, see }: Pa
   await see(send({ action: "save", ...values(one) }), w.saved(home));
   // Sent twice, or with another address: still one place
   await see(send({ action: "save", ...values(one) }), w.saved(home));
+  // Without its number an address is kilometres long. It can be used, but only knowingly
+  const street = await see(send({ action: "look", name: home, address: "Mannerheimintie, Helsinki" }), w.isItThis);
+  if (!street.includes(w.middle) || !street.includes(`<button class="go">${w.addNumber}</button>`)) throw new Error("It should say that the number is missing");
+  const typed = await see(send({ action: "name", name: home, address: field(street, "address") }), w.whereIs(home));
+  if (field(typed, "address") !== "Mannerheimintie, Helsinki" && !typed.includes('value="Mannerheimintie, Helsinki"')) throw new Error("What was typed should still be there");
   const several = await see(send({ action: "look", name: work, address: "Asematie 1" }), w.whichOne);
   await see(send({ action: "save", ...values(several) }), w.saved(work));
   // Made up, not from our own page

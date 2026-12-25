@@ -137,6 +137,8 @@ test("addresses: that house, and no number that nobody said", async () => {
   expect(await find("Runeberginkatu 50 B 24, Helsinki, Finland")).toMatchObject({ is: "Runeberginkatu 50, Etu-Töölö, Helsinki" });
   expect(fake.heard.at(-1)!.query.get("text")).toBe("Runeberginkatu 50, Helsinki");
   expect(await find("Runeberginkatu")).toMatchObject({ why: expect.stringContaining("house number is missing") });
+  expect(await find("Helsinki, Runeberginkatu 50")).toMatchObject({ why: expect.stringMatching(/^The town was said first/) });
+  expect(await find("Helsinki, Runeberginkatu, 00100")).toMatchObject({ why: expect.stringContaining("house number is missing") });
   expect(await find("Mannerheimintie")).toMatchObject({ kind: "street", notes: [expect.stringContaining("No house number")] });
   expect(await find("Mannerheimintie 999")).toMatchObject({ why: expect.stringContaining("Nothing has this name") });
   expect(await find("Oodi")).toMatchObject({ is: expect.stringContaining("Oodi"), notes: [expect.stringContaining('Nothing is called exactly "Oodi"')] });
