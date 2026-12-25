@@ -11,6 +11,9 @@
   "rules": [{ "type": "Text", "globs": ["**/*.yml"], "fallthrough": true }],
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Requests to Digitransit leave from Finland: this runs the fetch handler near
+  // Google's Hamina region, which Cloudflare serves from Helsinki
+  "placement": { "mode": "targeted", "region": "gcp:europe-north1" },
   // The key and the saved places. Kept in the EU (src/worker/env.ts)
   "durable_objects": { "bindings": [{ "name": "HSL", "class_name": "HslServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["HslServer"] }],

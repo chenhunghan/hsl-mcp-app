@@ -30,6 +30,7 @@ On a computer: `src/index.ts` (the command), `files.ts` (the folder), `local.ts`
 On Cloudflare (`src/worker`):
 
 - `index.ts`: OAuth, limits, and which page. It passes an assistant's request on to one Durable Object, `object.ts`, which does everything else. `fetch-once.ts`: a request.
+- `relay.ts`: where requests to Digitransit leave from: the Worker's `fetch` handler, which `placement` runs in Finland. It doesn't apply to Durable Objects, so the object decides what's asked and when, and has the handler send it. Every call that may ask Digitransit goes through `visit()`. It's not a way around a refusal: that still stops everything for a while.
 - `vault.ts`: wrong PINs, limits, disconnected assistants. `keys.ts`: sealing and signing.
 - `landing.ts`, `authorize.ts`, `settings.ts`: the pages that only this version has, with their texts in `words.ts`. `muse.ts`: the guide that Muse follows.
 - `wrangler.jsonc`: people's copies get resource ids written into it. Never rename a binding, the class or the objects "owner" and "keyring", and only add migrations.

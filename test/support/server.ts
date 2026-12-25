@@ -23,13 +23,32 @@ export class ${object} extends Real {
   }
 }`;
 
-export async function server({ bindings = {}, folder = temporaryFolder(), tells = false }: { bindings?: Record<string, string>; folder?: string; tells?: boolean } = {}) {
+/** … whose handler marks what it sends with `X-Way`, or is gone after so many requests */
+const showing = (object: string, lasts: number) => `import server, { ${object} as Real } from "./index.js";
+export default server;
+let left = ${lasts};
+const over = (relay) => Object.assign(
+  async (method, url, headers, body) => {
+    if (left-- <= 0) throw new Error("The handler is gone");
+    return relay(method, url, { ...headers, "X-Way": "handler" }, body);
+  },
+  { dup: () => over(relay.dup()), [Symbol.dispose]: () => relay[Symbol.dispose]() },
+);
+export class ${object} extends Real {
+  answer(request, relay) { return super.answer(request, over(relay)); }
+  tryKey(typed, relay) { return super.tryKey(typed, over(relay)); }
+  look(name, address, language, relay) { return super.look(name, address, language, over(relay)); }
+}`;
+
+export async function server({ bindings = {}, folder = temporaryFolder(), tells = false, lasts }: { bindings?: Record<string, string>; folder?: string; tells?: boolean; lasts?: number } = {}) {
   const fake = new FakeDigitransit();
   /** Whatever it writes to its log */
   const logs: string[] = [];
   const config = unstable_readConfig({ config: "wrangler.jsonc" });
   const modules = Object.fromEntries(readdirSync(WORKER).flatMap((f) => (/\.(js|yml)$/.test(f) ? [[f, { type: f.endsWith(".js") ? "esm" : "text", contents: readFileSync(join(WORKER, f), "utf8") }]] : [])));
-  if (tells) modules["telling.js"] = { type: "esm", contents: telling(config.durable_objects.bindings[0]!.class_name) };
+  const object = config.durable_objects.bindings[0]!.class_name;
+  const around = tells ? telling(object) : lasts !== undefined ? showing(object, lasts) : undefined;
+  if (around) modules["around.js"] = { type: "esm", contents: around };
   const options = {
     host: "127.0.0.1",
     port: 0,
@@ -41,7 +60,7 @@ export async function server({ bindings = {}, folder = temporaryFolder(), tells 
           name: config.name!,
           compatibilityDate: config.compatibility_date!,
           compatibilityFlags: config.compatibility_flags,
-          manifest: { mainModule: tells ? "telling.js" : "index.js", modulesRoot: WORKER, modules },
+          manifest: { mainModule: around ? "around.js" : "index.js", modulesRoot: WORKER, modules },
           env: {
             ...Object.fromEntries(Object.entries({ OWNER_PIN: PIN, ...bindings }).map(([name, value]) => [name, { type: "text", value }])),
             ...Object.fromEntries(config.kv_namespaces.map((k) => [k.binding, { type: "kv", id: k.binding }])),

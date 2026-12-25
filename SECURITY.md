@@ -47,16 +47,16 @@ Everything is in `~/.hsl-mcp-app` (another folder with `HSL_MCP_APP_DIR`), mode 
 
 **Who gets in.** Your PIN is asked for before an assistant is connected, and before anything about the key, the places and the settings. After 5 wrong ones an address waits 15 minutes. After 50 in a day, from anywhere, no PIN works until some have aged out or you change it; connected assistants go on. A short PIN is only as good as these limits: choose one that isn't your birthday. After the PIN, the settings stay open in that browser for 15 minutes, or until you close them. Without the PIN, your server's first page shows only whether a key has been put in.
 
-**Where it's kept.** In a Durable Object, which Cloudflare keeps and runs only inside the EU. The list of connected assistants is in Cloudflare KV, which is worldwide and holds nothing about you.
+**Where it's kept.** In a Durable Object, which Cloudflare keeps and runs only inside the EU. Requests to Digitransit, with your key, leave from another part of your server, which Cloudflare runs in Finland. They pass through its memory and aren't kept there. The list of connected assistants is in Cloudflare KV, which is worldwide and holds nothing about you.
 
 - The key and the places are encrypted (AES-256-GCM) with a key that the server makes and keeps in the same Cloudflare account. So this protects against a copy of the storage, not against someone in your account. To keep that key apart, set your own before you put anything in: make one with `openssl rand -hex 32`, and add it as a secret named `TOKEN_ENCRYPTION_KEY`. If you change it later, you have to put everything in again.
 - What's deleted can be restored for up to 30 days by someone in your Cloudflare account. That's Cloudflare's own backup, and this program can't shorten it.
 - Whoever can sign in to your Cloudflare account, or change your copy on GitHub, can read all of it. Use two-factor sign-in on both.
 - Cloudflare's logs are off for this Worker, and it writes nothing to them.
 
-**What Digitransit sees.** Requests come from Cloudflare's addresses in the EU. Cloudflare adds a header, `CF-Worker`, with the domain your server is on, such as `<you>.workers.dev`.
+**What Digitransit sees.** Requests come from Cloudflare's addresses, in Finland as far as Cloudflare keeps to it. Cloudflare adds a header, `CF-Worker`, with the domain your server is on, such as `<you>.workers.dev`.
 
-**Requests that are sent again.** Cloudflare's `fetch()` can send a request a second time by itself when a connection breaks off. Reading something twice does no harm.
+**Requests that are sent again.** Cloudflare's `fetch()` can send a request a second time by itself when a connection breaks off, and one that was on its way when Cloudflare ended that part of your server is sent once more. Reading something twice does no harm.
 
 **Updates.** With the update workflow, your server takes each new release of this repository. Whoever controls the repository can change what your server does.
 

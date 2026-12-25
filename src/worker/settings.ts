@@ -8,10 +8,12 @@
 import updateWorkflow from "../../docs/update-hsl-mcp-app.yml";
 import { prefilledUrl, TEMPLATE_PATH, WORKFLOW_PATH } from "../../scripts/update-link.mjs";
 import { ask, escapeHtml, type Language, pick, TICK } from "../html.js";
+import type { Keeper } from "../keeping.js";
 import { goLink, lines, list, ourPage, outLink, quietLink, type Setting, whoMade } from "../pages.js";
 import { assistantAt } from "./assistants.js";
 import { forgotPin, pinInput, pinProblem } from "./authorize.js";
 import { type Env, keysOf, mine } from "./env.js";
+import { visit } from "./relay.js";
 import type { PinAnswer } from "./vault.js";
 import { addressOf, cookie, ours, readCookie, type View, view } from "./view.js";
 
@@ -71,9 +73,23 @@ function pinPage(v: View, to: string, refused?: Exclude<PinAnswer, { ok: true }>
 const press = (action: string, label: string, look: "go" | "quiet", more = ""): string =>
   `<form method="post" action="/settings"><input type="hidden" name="action" value="${action}">${more}<button class="${look}">${escapeHtml(label)}</button></form>`;
 
+/** The object. Only the two of these that ask Digitransit need the way there. */
+function keeperOf(env: Env): Keeper {
+  const object = mine(env);
+  return {
+    key: () => object.key(),
+    tryKey: (typed) => visit(env, (o, relay) => o.tryKey(typed, relay)),
+    list: () => object.list(),
+    look: (name, address, language) => visit(env, (o, relay) => o.look(name, address, language, relay)),
+    save: (place) => object.save(place),
+    remove: (n, name) => object.remove(n, name),
+    forgetAll: () => object.forgetAll(),
+  };
+}
+
 const settingOf = ({ env, language, w }: View): Setting => ({
   language,
-  keeper: mine(env),
+  keeper: keeperOf(env),
   to: (query = {}) => (Object.keys(query).length ? `/settings?${new URLSearchParams(query)}` : "/settings"),
   onwards: { href: "/", label: w.connectOne },
   restorable: true,

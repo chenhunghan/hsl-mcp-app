@@ -12,7 +12,7 @@ import { Places } from "../places.js";
 import { createServer, type WayToSettings } from "../server.js";
 import { type NewPlace, Store } from "../store.js";
 import { type Env, keysOf, newKey } from "./env.js";
-import { fetchOnce } from "./fetch-once.js";
+import { type Relay, relayed, through, throughStream } from "./relay.js";
 import { type Connecting, Vault } from "./vault.js";
 
 /** Which assistant asks, added by index.ts once the sign-in was checked */
@@ -65,15 +65,19 @@ export class HslServer extends DurableObject<Env> implements Keeper {
     this.parts ??= keysOf(this.env).then((keys) => {
       const database = databaseOf(this.ctx.storage);
       const store = new Store(database, keys.box("kept"));
-      const client = new Digitransit(store, fetchOnce);
+      const client = new Digitransit(store, relayed);
       const places = new Places(client, store);
-      return { store, client, places, keeping: new Keeping(store, places, fetchOnce), vault: new Vault(database, keys, this.env.OWNER_PIN) };
+      return { store, client, places, keeping: new Keeping(store, places, relayed), vault: new Vault(database, keys, this.env.OWNER_PIN) };
     });
     this.parts.catch(() => (this.parts = undefined));
     return this.parts;
   }
 
   /** An assistant's request, already checked by index.ts. */
+  answer(request: Request, relay: Relay): Promise<Response> {
+    return throughStream(relay, () => this.fetch(request));
+  }
+  /** Also called by the version before, while an update is under way. */
   override async fetch(request: Request): Promise<Response> {
     const { vault, store, client, places } = await this.open();
     if (vault.isDisconnected(request.headers.get(GRANT) ?? "")) return new Response(null, { status: 401 });
@@ -117,14 +121,16 @@ export class HslServer extends DurableObject<Env> implements Keeper {
   async key(): Promise<KeyState> {
     return (await this.open()).keeping.key();
   }
-  async tryKey(typed: string): Promise<KeyAnswer> {
-    return (await this.open()).keeping.tryKey(typed);
+  async tryKey(typed: string, relay?: Relay): Promise<KeyAnswer> {
+    const { keeping } = await this.open();
+    return through(relay, () => keeping.tryKey(typed));
   }
   async list(): Promise<Listed[]> {
     return (await this.open()).keeping.list();
   }
-  async look(name: string, address: string, language: Language): Promise<Found> {
-    return (await this.open()).keeping.look(name, address, language);
+  async look(name: string, address: string, language: Language, relay?: Relay): Promise<Found> {
+    const { keeping } = await this.open();
+    return through(relay, () => keeping.look(name, address, language));
   }
   async save(place: NewPlace): Promise<boolean> {
     return (await this.open()).keeping.save(place);
