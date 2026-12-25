@@ -151,9 +151,14 @@ test("asked about a line, a closed stop or station of it is told, though HSL nam
   // The line's own come before those of a stop that are no worse
   fake.alerts = [{ ...closed, severity: "WARNING" }, { ...noMetro, severity: "WARNING" }];
   expect((await call("hsl_disruptions", { line: "M1" })).text).toMatch(/- metro M1, metro M2: .*\n- stop Kamppi/);
-  // Its lines may not come with a whole station
+  // The planner gives no lines for a whole station, so that's no all-clear
   fake.alerts = [{ ...closed, stops: ["HSL:1000102"] }];
-  expect((await call("hsl_disruptions", { line: "metro" })).text).toContain("for the metro lines now or in the next 24 hours.\n1 notice is about a stop whose lines aren't known. Ask without a line to see it.");
+  const { text } = await call("hsl_disruptions", { line: "metro" });
+  expect(text).toContain("Whether something is wrong with the metro lines isn't known: 1 notice is about a stop whose lines aren't known. Ask without a line to see it.\nSingle");
+  expect(text).not.toContain("no disruptions");
+  // Beside what is known of the line, it's said too
+  fake.alerts.push(noMetro);
+  expect((await call("hsl_disruptions", { line: "metro" })).text).toMatch(/^- SEVERE: metro M1, metro M2: .*\n1 notice is about a stop whose lines aren't known\./m);
   expect((await call("hsl_disruptions")).text).toContain("- SEVERE: stop Kampin metroasema: Kamppi metro station is closed.");
 });
 

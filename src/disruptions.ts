@@ -34,6 +34,8 @@ export async function disruptions(client: Digitransit, { line, limit, language }
   // Christmas timetables for all are no trouble with this line, and a strike of all is
   const isTrouble = (g: NamedAlert[]) => g.some((a) => isOwn(a) || a.alertSeverityLevel !== "INFO");
   const groups = once(current).toSorted((g, h) => Number(isTrouble(h)) - Number(isTrouble(g)) || bySeverity(g[0]!, h[0]!) || Number(h.some(isNamed)) - Number(g.some(isNamed)) || (g[0]!.effectiveStartDate ?? 0) - (h[0]!.effectiveStartDate ?? 0));
+  const unsureText = `${unsure === 1 ? "1 notice is about a stop" : `${unsure} notices are about stops`} whose lines aren't known. Ask without a line to see ${unsure === 1 ? "it" : "them"}.`;
+  const isTold = groups.some(isTrouble);
   const texts = groups.slice(0, limit).map((g) => {
     const a = g[0]!;
     const time = timesOf(g, now);
@@ -49,12 +51,14 @@ export async function disruptions(client: Digitransit, { line, limit, language }
     header(now),
     !isName
       ? `"${line}" isn't the name of a line, so whether something is wrong with it isn't known. Ask with the number or letter that's on the vehicle, or without a line.`
-      : groups.some(isTrouble)
+      : isTold
         ? `Disruptions${which || " in HSL's region"} now and in the next 24 hours, the worst first:`
-        : `HSL tells of no disruptions${which} now or in the next 24 hours.`,
+        : unsure
+          ? `Whether something is wrong with ${linesInWords(wanted!, line!)} isn't known: ${unsureText}`
+          : `HSL tells of no disruptions${which} now or in the next 24 hours.`,
     ...texts,
     ...(groups.length > limit ? [`${groups.length - limit} more. Ask for one line, or with a higher limit.`] : []),
-    ...(unsure ? [`${unsure === 1 ? "1 notice is about a stop" : `${unsure} notices are about stops`} whose lines aren't known. Ask without a line to see ${unsure === 1 ? "it" : "them"}.`] : []),
+    ...(unsure && isName && isTold ? [unsureText] : []),
     `Single cancelled departures aren't always listed here: hsl_departures shows them for a stop. Checked at ${clock(now)}.`,
     credit(now),
   ].join("\n");
