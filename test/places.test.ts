@@ -47,6 +47,21 @@ test("English names that HSL's search doesn't know, with the Finnish one from th
   expect(board).toMatchObject({ place: { kind: "station", label: expect.stringContaining("Lentoaseman asema") } });
 });
 
+test("an English name with its town or district after it is the same place, and with another town it isn't", async () => {
+  const { find, refusal } = await finder();
+  const station = { is: "Päärautatieasema, Helsinki (Helsinki Central Station)", stop: "HSL:1000201" };
+  for (const said of ["Central Station, Helsinki", "Helsinki Central Station, Helsinki", "Helsinki Central Railway Station, Helsinki, Finland", "Central Railway Station, 00100 Helsinki", "Central Station Helsinki", "Central Station, Helsingfors", "Helsinki Central Station, Kluuvi, Helsinki"]) expect(await find(said), said).toMatchObject(station);
+  expect(await find("Helsinki Airport, Vantaa")).toMatchObject({ is: "Lentoaseman asema, Vantaa (Helsinki Airport)" });
+  expect(await find("Airport, Helsinki")).toMatchObject({ is: "Lentoaseman asema, Vantaa (Helsinki Airport)" });
+  expect(await find("Aalto University, Espoo")).toMatchObject({ is: "Aalto-yliopiston metroasema, Espoo (Aalto University)" });
+  expect(await find("University of Helsinki, Helsinki")).toMatchObject({ is: expect.stringContaining("(University of Helsinki)") });
+  expect(await find("Railway Square, Helsinki")).toMatchObject({ is: "Rautatientori, Helsinki (Railway Square)" });
+  // Not these: Espoo's station, another town's airport, and Aalto's building in Helsinki
+  expect(JSON.stringify(await find("Central Station, Espoo").catch((e: Error) => e.message))).not.toContain("Päärautatieasema");
+  expect(await refusal("Airport, Turku")).toContain("outside HSL's region");
+  expect(JSON.stringify(await find("Aalto University, Helsinki").catch((e: Error) => e.message))).not.toContain("(Aalto University)");
+});
+
 test("a Swedish name is answered with the one on the signs, and in Swedish to somebody who speaks it", async () => {
   const { find } = await finder();
   expect(await find("Järnvägstorget")).toMatchObject({ is: "Rautatientori, Helsinki", stop: "HSL:1000003" });

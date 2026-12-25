@@ -292,7 +292,7 @@ export class Places {
     const [head] = asked.heads as [string];
     const outside = (what: string) => new Outside(`"${said}" is ${what}outside ${REGION}. This server knows only that region, so nothing was looked up for it. ${ELSEWHERE}`);
     if (asked.area.some((a) => FAR.has(fold(a))) || (!asked.area.length && asked.heads.some((h) => FAR.has(h)))) throw outside("");
-    const hub = HUBS.find((h) => h.said.includes(fold([head, ...asked.area].join(" "))));
+    const hub = HUBS.find((h) => h.said.includes(fold([head, ...asked.area].join(" "))) || (h.said.includes(head) && asked.area.every((a) => h.around.includes(fold(a)))));
     const known = hub && (await this.byHub(hub, language, stopsFirst));
     if (known) return known;
 
