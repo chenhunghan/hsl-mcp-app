@@ -33,7 +33,7 @@ export interface Alert {
   effect?: string;
   from: number;
   to: number;
-  /** Names of lines, or codes of stops */
+  /** Names of lines, and codes of stops or ids of stations */
   lines?: string[];
   stops?: string[];
   /** About all of HSL's traffic: it comes with every ride */
@@ -216,7 +216,7 @@ export class FakeDigitransit {
       effectiveEndDate: Math.floor(a.to / 1000),
       entities: () => [
         ...(a.lines ?? []).map((name) => ({ __typename: "Route", shortName: name, mode: LINES.find((l) => l.name === name)?.mode ?? "BUS" })),
-        ...(a.stops ?? []).map((code) => ({ __typename: "Stop", ...this.stopFor(STOPS_BY_CODE.get(code)!, lang) })),
+        ...(a.stops ?? []).map((code) => ({ __typename: "Stop", ...(STOPS_BY_CODE.has(code) ? this.stopFor(STOPS_BY_CODE.get(code)!, lang) : this.stationFor(code, lang)) })),
         ...(a.everything ? [{ __typename: "Agency", name: "Helsingin seudun liikenne" }] : []),
         ...(a.unknown ? Array.from({ length: a.unknown }, () => ({ __typename: "Unknown", description: null })) : []),
       ],
@@ -239,6 +239,7 @@ export class FakeDigitransit {
       zoneId: s.zone,
       lat: s.lat,
       lon: s.lon,
+      routes: () => [...new Map(LINES.filter((l) => l.stops.some(([id]) => id === s.id)).map((l) => [l.name, { __typename: "Route", shortName: l.name, mode: l.mode }])).values()],
       parentStation: s.station ? this.stationFor(s.station, lang) : null,
       alerts: () => this.alertsOf(lang, (a) => a.stops?.includes(s.code ?? "") ?? false),
       stoptimesWithoutPatterns: (which: Which) => lines.flatMap((l) => next(l, which)).sort((a, b) => a.serviceDay + a.scheduledDeparture - b.serviceDay - b.scheduledDeparture).slice(0, which.numberOfDepartures),
