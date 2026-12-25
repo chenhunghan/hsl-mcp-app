@@ -7,7 +7,7 @@ import { LocalPages } from "../src/local.js";
 import { KEY } from "./emulator/digitransit.js";
 import { everyPage, headers } from "./support/our-pages.js";
 import { seer } from "./support/pages.js";
-import { later, parts } from "./support/setup.js";
+import { later, parts, until } from "./support/setup.js";
 
 async function pages() {
   const { fake, store, places } = await parts();
@@ -69,6 +69,49 @@ test("a key that's good for only one of the two interfaces isn't kept", async ()
   fake.instead = () => undefined;
   expect(await send()).toContain("Your key works");
   expect(store.key()).toBe(KEY);
+});
+
+test("a page that was left open deletes no other place than the one it names", async () => {
+  const { store, url, origin } = await pages();
+  const get = async (query: string) => (await fetch(`${url}&${query}`)).text();
+  const send = (form: Record<string, string>) => fetch(url, { method: "POST", body: new URLSearchParams(form), headers: { Origin: origin } });
+  const names = () => store.places().map((p) => p.name);
+  const save = (name: string) => send({ action: "save", name, address: "Mannerheimintie 10, Helsinki", lat: "60.1676", lon: "24.9414" });
+  /** What the button on a place's page sends */
+  const button = async (n: number) => {
+    const form = (await get(`show=places&n=${n}`)).match(/<form[^]*?<\/form>/g)!.find((f) => f.includes('value="remove"'))!;
+    return Object.fromEntries([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map(([, name, value]) => [name!, value!]));
+  };
+  await save("Home");
+  const { n } = store.places()[0]!;
+  const old = await button(n);
+  await send(old);
+  expect(names()).toEqual([]);
+  // It gets the number that Home had
+  await save("Mum");
+  expect(store.places()).toMatchObject([{ n, name: "Mum" }]);
+  await send(old);
+  // From a page of the version before, which sent only the number
+  await send({ action: "remove", n: String(n) });
+  expect(names()).toEqual(["Mum"]);
+  await send(await button(n));
+  expect(names()).toEqual([]);
+});
+
+test("what's deleted stays deleted, also when a key was still being checked", async () => {
+  const { fake, store, url, origin } = await pages();
+  const send = async (form: Record<string, string>) => (await fetch(url, { method: "POST", body: new URLSearchParams(form), headers: { Origin: origin } })).text();
+  let answer = () => {};
+  const slow = new Promise<void>((done) => (answer = done));
+  fake.instead = async (h) => void (h.path.endsWith("/search") && (await slow));
+  const checking = send({ action: "key", key: KEY });
+  await until("the check's second question", () => fake.asked("search").length > 0);
+  expect(await send({ action: "forget" })).toContain("Everything is deleted");
+  answer();
+  expect(await checking).not.toContain("Your key works");
+  expect(store.key()).toBeUndefined();
+  // A check that starts after that is as good as any
+  expect(await send({ action: "key", key: KEY })).toContain("Your key works");
 });
 
 test("tells the assistant that a page has opened, and keeps one address for the same page", async () => {

@@ -129,8 +129,8 @@ export class HslServer extends DurableObject<Env> implements Keeper {
   async save(place: NewPlace): Promise<boolean> {
     return (await this.open()).keeping.save(place);
   }
-  async remove(n: number): Promise<void> {
-    return (await this.open()).keeping.remove(n);
+  async remove(n: number, name: string): Promise<void> {
+    return (await this.open()).keeping.remove(n, name);
   }
   async forgetAll(): Promise<void> {
     return (await this.open()).keeping.forgetAll();

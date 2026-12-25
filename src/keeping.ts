@@ -3,7 +3,7 @@ import { Digitransit, type Language, NoKey, Refused } from "./digitransit/client
 import { searchStops } from "./digitransit/geocoding.js";
 import { HELLO } from "./digitransit/queries.js";
 import type { Send } from "./digitransit/send.js";
-import type { Places } from "./places.js";
+import { nameKey, type Places } from "./places.js";
 import type { NewPlace, Store } from "./store.js";
 import { NotFound, Outside, Tell } from "./tell.js";
 
@@ -27,7 +27,8 @@ export interface Keeper {
   look(name: string, address: string, language: Language): Promise<Found>;
   /** False when there's no room for another */
   save(place: NewPlace): Promise<boolean>;
-  remove(n: number): Promise<void>;
+  /** With its name: a page that was left open can have a number that's another place's by now */
+  remove(n: number, name: string): Promise<void>;
   forgetAll(): Promise<void>;
 }
 
@@ -46,8 +47,9 @@ export class Keeping implements Keeper {
   async tryKey(typed: string): Promise<KeyAnswer> {
     const key = typed.replace(/\s/g, "");
     if (!/^[\w-]{16,128}$/.test(key)) return "wrong";
+    const deletions = this.store.deletions();
     let refused: number | undefined;
-    const client = new Digitransit({ key: () => key, refusal: () => undefined, setRefusal: (to) => (refused = to?.status) }, this.send);
+    const client = new Digitransit({ key: () => key, refusal: () => undefined, setRefusal: (to) => (refused = to?.status), whole: (work) => work() }, this.send);
     try {
       await client.graph(HELLO, {});
       await searchStops(client, "Kamppi", "fi");
@@ -55,8 +57,8 @@ export class Keeping implements Keeper {
       if (!(err instanceof Tell)) throw err;
       return refused === 401 ? "wrong" : "later";
     }
-    this.store.setKey(key);
-    return "works";
+    // The answers can take a while, and everything may have been deleted meanwhile
+    return this.store.setKey(key, deletions) ? "works" : "later";
   }
 
   async list(): Promise<Listed[]> {
@@ -78,8 +80,10 @@ export class Keeping implements Keeper {
   async save(place: NewPlace): Promise<boolean> {
     return this.store.addPlace(place);
   }
-  async remove(n: number): Promise<void> {
-    this.store.removePlace(n);
+  async remove(n: number, name: string): Promise<void> {
+    this.store.whole(() => {
+      if (this.store.places().some((p) => p.n === n && nameKey(p.name) === nameKey(name))) this.store.removePlace(n);
+    });
   }
   async forgetAll(): Promise<void> {
     this.store.forgetAll();

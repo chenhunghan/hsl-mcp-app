@@ -31,6 +31,8 @@ export const fold = (text: string): string =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+/** What makes a saved name the same as another. It can be a sign only, such as 🏠 */
+export const nameKey = (name: string): string => fold(name) || name.trim();
 const wordsOf = (text: string): string[] => fold(text).split(" ").filter(Boolean);
 
 /** Words that people have one place for. An assistant may say "home" for a place that's saved as "Koti" */
@@ -41,8 +43,12 @@ const OWN = [
   ["daycare", "kindergarten", "paivakoti", "paivakotiin", "tarha", "dagis", "daghem"],
 ];
 
-/** Two that are closer than this are one place: a station, its platforms and the shopping centre above */
+const withoutMy = (text: string): string => fold(text).replace(/^(?:my|the) /, "");
+
+/** Two that are closer than this are one place, if they're called the same: a station, its platforms and the shopping centre above */
 const SAME_PLACE = 500;
+/** And closer than this whatever they're called: it makes no difference for a journey */
+const BESIDE = 100;
 const MOST_CHOICES = 5;
 const TOWN_NAMES = new Map(TOWNS.flatMap((pair) => pair.map((name) => [fold(name), pair.map(fold)] as const)));
 const SWEDISH_TOWNS = new Set(TOWNS.map(([, swedish]) => swedish));
@@ -138,12 +144,27 @@ function placeOf(hit: Hit): Place {
   };
 }
 
-/** One of each group of hits that are close together, the best of it */
-function apart(hits: Hit[]): Hit[] {
+const isNear = (a: Hit, b: Hit): boolean => metres(a, b) <= SAME_PLACE;
+
+/** One of each group of hits that are one place, the best of it */
+function apart(hits: Hit[], isOne = isNear): Hit[] {
   const found: Hit[] = [];
-  for (const h of hits.toSorted((a, b) => rank(a) - rank(b))) if (!found.some((f) => metres(f, h) <= SAME_PLACE)) found.push(h);
+  for (const h of hits.toSorted((a, b) => rank(a) - rank(b))) if (!found.some((f) => isOne(f, h))) found.push(h);
   return found;
 }
+
+/** A shop's street and number: "Lidl (Lidl Kamppi), Kampinkuja 2, Helsinki". Others have a district there, or nothing */
+const streetOf = ({ layer, name, label }: Hit): string | undefined => (layer === "venue" ? /^(?: \([^)]*\))?, ([^,]*\d[^,]*)/.exec(label.slice(name.length))?.[1] : undefined);
+/** Two staircases of a house have one name here */
+const isNamesake = (a: Hit, b: Hit): boolean => {
+  const names = (h: Hit) => namesOf(h).map((n) => (h.layer === "address" ? n.replace(/(\d) ?[a-z]$/, "$1") : n));
+  return names(a).some((n) => names(b).includes(n));
+};
+/** Two shops of one chain can be near each other too, but have addresses of their own. `called`: both are called what was asked for */
+const isOnePlace = (called: boolean) => (a: Hit, b: Hit): boolean => {
+  const [x, y] = [streetOf(a), streetOf(b)];
+  return metres(a, b) <= BESIDE || (isNear(a, b) && (called || isNamesake(a, b)) && !(x && y && x !== y));
+};
 
 const isHere = (h: Hit): boolean => h.stop !== undefined || (h.town === undefined ? isAround(h.lat, h.lon) : isInRegion(h.town));
 
@@ -225,7 +246,7 @@ export class Places {
       return one({ ...(await this.signed(placeOf(hit), hit, language)), exact: true });
     }
 
-    const own = OWN.find((words) => words.includes(fold(said).replace(/^(my|the) /, "")));
+    const own = OWN.find((words) => words.includes(withoutMy(said)));
     if (own) {
       const names = this.store.places().map((p) => p.name);
       throw new NotFound(`No place is saved for "${said}"${names.length ? `. Saved: ${names.join(", ")}` : ""}. Ask the person for the address, or tell them that they can save the place on this server's own page: use hsl_settings.`);
@@ -255,12 +276,13 @@ export class Places {
   }
 
   private saved(said: string) {
-    const [places, wanted] = [this.store.places(), fold(said).replace(/^my /, "")];
-    const exact = places.find((p) => fold(p.name) === wanted);
-    if (exact) return exact;
-    const words = OWN.find((w) => w.includes(wanted));
-    const same = words ? places.filter((p) => words.includes(fold(p.name))) : [];
-    return same.length === 1 ? same[0] : undefined;
+    const [places, wanted] = [this.store.places(), withoutMy(said)];
+    const words = OWN.find((w) => w.includes(wanted)) ?? [];
+    // By its whole name first: "My gym" and "Gym" can be two places
+    const fits = [(name: string) => nameKey(name) === nameKey(said), (name: string) => fold(name) === wanted, (name: string) => withoutMy(name) === wanted, (name: string) => words.includes(withoutMy(name))];
+    // Of a name that's a sign only, nothing is left to compare in another way
+    const same = (wanted ? fits : fits.slice(0, 1)).map((is) => places.filter((p) => is(p.name))).find((all) => all.length);
+    return same?.length === 1 ? same[0] : undefined;
   }
 
   private async hits(asked: Asked, language: Language): Promise<Hit[]> {
@@ -287,7 +309,7 @@ export class Places {
     const [head] = asked.heads as [string];
     const outside = (what: string) => new Outside(`"${said}" is ${what}outside ${REGION}. This server knows only that region, so nothing was looked up for it. ${ELSEWHERE}`);
     if (asked.area.some((a) => FAR.has(fold(a))) || (!asked.area.length && asked.heads.some((h) => FAR.has(h)))) throw outside("");
-    const hub = HUBS.find((h) => h.said.includes(fold([head, ...asked.area].join(" "))));
+    const hub = HUBS.find((h) => h.said.includes(fold([head, ...asked.area].join(" "))) || (h.said.includes(head) && asked.area.every((a) => h.around.includes(fold(a)))));
     const known = hub && (await this.byHub(hub, language, stopsFirst));
     if (known) return known;
 
@@ -299,7 +321,8 @@ export class Places {
     const best = hits.filter((h) => fit(h, asked) === level);
     // "Kamppi (lähiliikenneterminaali)" is one of the three that are called Kamppi
     const precise = /\(/.test(said) ? best.filter((h) => namesOf(h).includes(head)) : [];
-    const fitting = apart(precise.length ? precise : best);
+    const fits = precise.length ? precise : best;
+    const fitting = apart(fits, isOnePlace(level === 3));
     const choices = async (of: Hit[], why: string): Promise<Resolved> => ({ asked: said, choices: of.slice(0, MOST_CHOICES).map(placeOf), why });
 
     if (!asked.area.length && TOWN_NAMES.has(head)) {
@@ -330,8 +353,15 @@ export class Places {
     const others = fitting.filter((h) => h !== first);
     const notes: string[] = [];
     if (others.length) notes.push(`"${said}" was taken as the station. Also called that: ${others.slice(0, 3).map((h) => inWords(placeOf(h))).join("; ")}.`);
-    if (level === 2) notes.push(`Nothing is called exactly "${said}". ${inWords(place)} was taken, because it's the only one with that in its name.`);
+    const twin = first.layer === "venue" ? fits.find((h) => h.layer === "venue" && isNamesake(first, h) && metres(first, h) > BESIDE) : undefined;
+    if (level === 2) {
+      const beside = [...new Set(fits.filter((h) => !isNamesake(first, h)).map((h) => h.name))].slice(0, 3);
+      const why = beside.length ? `. Right beside it: ${beside.join("; ")}` : twin ? "" : ", because it's the only one with that in its name";
+      notes.push(`Nothing is called exactly "${said}". ${inWords(place)} was taken${why}.`);
+    }
+    if (twin) notes.push(`Another one called that is ${Math.round(metres(first, twin))} m from it: ${placeOf(twin).label}.`);
     if (place.kind === "street" && !SQUARE.test(first.name)) notes.push(`No house number was given for ${place.label}, so the middle of the street was used. Ask for the number.`);
+    if (asked.postcode && !first.stop && first.postcode && first.postcode !== asked.postcode) notes.push(`What was taken is in ${first.postcode}${first.town ? ` ${first.town}` : ""}, not in ${asked.postcode}.${asked.area.length ? "" : " Check with the person."}`);
     return { place, notes };
   }
 }

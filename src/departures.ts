@@ -1,10 +1,10 @@
 /** What leaves from a stop, or from the stops near a place. */
 import type { Digitransit, Language } from "./digitransit/client.js";
-import { type AlertInfo, DEPARTURES, DEPARTURES_BY_LINE, type DepartureInfo, type StopInfo, STOPS_NEAR } from "./digitransit/queries.js";
+import { type AlertInfo, ALERTS, DEPARTURES, DEPARTURES_BY_LINE, type DepartureInfo, type NamedAlert, type StopInfo, STOPS_NEAR } from "./digitransit/queries.js";
 import { fold, inWords, type Place, type Places } from "./places.js";
 import { Tell } from "./tell.js";
 import { clockOn, dayAndClock, dayOf, readWhen } from "./time.js";
-import { alertEnd, alertText, bySeverity, choicesText, credit, distance, header, isDuring, lineOf, liveness, once, stopName } from "./words.js";
+import { alertText, alertTime, bySeverity, choicesText, credit, distance, FOR_ALL, header, isDuring, isForAll, isLine, lineOf, linesInWords, lineWanted, listed, liveness, once, stopName, textOf } from "./words.js";
 
 export interface DepartureWish {
   stop: string;
@@ -34,14 +34,15 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
   if (!ids.length && place.stop && place.kind === "stop") ids = [place.stop];
   if (!ids.length) throw new Tell(`There's no stop within ${NEAR} m of ${inWords(place)}. hsl_plan_journey finds the way from there.`);
 
-  const wanted = wish.line === undefined ? undefined : fold(wish.line).replace(/^(bus|tram|metro|train|line|linja|ratikka|bussi|juna|buss|sparvagn|tag|linje) /, "").replace(/ /g, "");
+  const wanted = wish.line === undefined ? undefined : lineWanted(wish.line);
   const ask = async (ids: string[]) => {
-    const which = { ids, from: Math.floor(time.at / 1000), count: wanted === undefined ? wish.count : Math.min(wish.count, 5) };
+    // For one line that's how many of each of its variants. With fewer, one that seldom leaves would stand right after a hole
+    const which = { ids, from: Math.floor(time.at / 1000), count: wish.count };
     const boards =
       wanted === undefined
         ? (await client.graph(DEPARTURES, which, language)).stops.map((s) => ({ stop: s, alerts: s.alerts, all: s.stoptimesWithoutPatterns }))
         : (await client.graph(DEPARTURES_BY_LINE, which, language)).stops.map((s) => ({ stop: s, alerts: s.alerts, all: s.stoptimesForPatterns.flatMap((p) => p.stoptimes) }));
-    return { boards, leaving: boards.flatMap(({ stop, all }) => all.map((d) => leavingOf(stop, d))).filter((d) => d && (wanted === undefined || fold(d.name).replace(/ /g, "") === wanted)) as Leaving[] };
+    return { boards, leaving: boards.flatMap(({ stop, all }) => all.map((d) => leavingOf(stop, d))).filter((d) => d && (wanted === undefined || isLine(wanted, d.route))) as Leaving[] };
   };
   let { boards, leaving } = await ask(ids);
   let around = !isStop;
@@ -53,6 +54,11 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
   }
 
   const shown = leaving.toSorted((a, b) => a.at - b.at).slice(0, wish.count);
+  const until = Math.max(time.at + 2 * 3_600_000, ...shown.map((d) => d.at));
+  const atStop = once(boards.flatMap((b) => b.alerts).filter((a) => isDuring(a, time.at, until)))
+    .map(([a]) => a!)
+    .toSorted(bySeverity)
+    .slice(0, 3);
   const metresTo = new Map(near.map((s) => [s.gtfsId, s.distance]));
   const where = around ? `Stops within ${NEAR} m of ${inWords(place)}` : place.kind !== "stop" ? `Station: ${place.label}` : place.exact && boards[0] ? `Stop: ${stopName(boards[0].stop)}` : `All stops called ${place.label}`;
   const line = (d: Leaving): string =>
@@ -61,9 +67,10 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
     header(now),
     where,
     ...[...found.notes, ...time.notes].map((n) => `Note: ${n}`),
-    `Departures${wish.line ? ` of line ${wish.line}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
-    ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wish.line ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
-    ...stopNotices(boards.flatMap((b) => b.alerts), language, time.at, now),
+    `Departures${wanted ? ` of ${linesInWords(wanted, wish.line!)}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
+    ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wanted ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
+    ...atStop.map((a) => notice(a, "Disruption at the stop", language, now)),
+    ...(await lineNotices(client, (e) => (wanted ? isLine(wanted, e) : !!e.shortName && shown.some(({ route }) => route.shortName === e.shortName && route.mode === e.mode)), atStop, language, time.at, until, now)),
     "This says when something leaves, not where the person should change. To get somewhere, use hsl_plan_journey.",
     credit(now),
   ].join("\n");
@@ -83,8 +90,7 @@ function sameName(near: Near[], place: Place): Near[] {
 
 interface Leaving {
   stop: StopInfo;
-  /** The line alone, to compare */
-  name: string;
+  route: NonNullable<DepartureInfo["trip"]>["route"];
   line: string;
   headsign: string;
   at: number;
@@ -99,10 +105,27 @@ function leavingOf(stop: StopInfo, d: DepartureInfo): Leaving | undefined {
   const estimated = d.realtime ? (d.serviceDay + (d.realtimeDeparture ?? d.scheduledDeparture)) * 1000 : undefined;
   const isCancelled = d.realtimeState === "CANCELED";
   const { route } = d.trip;
-  return { stop, name: route.shortName ?? route.longName ?? "", line: lineOf(route.mode, route, d.trip.isReplacement), headsign: d.headsign ?? d.trip.tripHeadsign ?? "an unknown destination", scheduled, estimated, at: isCancelled ? scheduled : (estimated ?? scheduled), isCancelled };
+  return { stop, route, line: lineOf(route.mode, route, d.trip.isReplacement), headsign: d.headsign ?? d.trip.tripHeadsign ?? "an unknown destination", scheduled, estimated, at: isCancelled ? scheduled : (estimated ?? scheduled), isCancelled };
 }
 
-function stopNotices(alerts: AlertInfo[], language: Language, at: number, now: number): string[] {
-  const groups = once(alerts.filter((a) => isDuring(a, at, at + 2 * 3_600_000))).toSorted(([a], [b]) => bySeverity(a!, b!));
-  return groups.slice(0, 3).map(([a]) => `Disruption at the stop: ${alertText(a!, 260, language)}${alertEnd(a!, now) ? ` (${alertEnd(a!, now)})` : ""}`);
+/** "Disruption at the stop: The stop has moved. (until Thu 24 Dec 2026, 04:00)" */
+const notice = (a: AlertInfo, about: string, language: Language, now: number): string => `${about}: ${alertText(a, 260, language)}${alertTime(a, now) ? ` (${alertTime(a, now)})` : ""}`;
+
+const MOST_NOTICES = 2;
+/** A stop's own notices tell nothing of a strike or a line that stands still. What only informs about a line is left to hsl_disruptions: most of it is about timetables */
+async function lineNotices(client: Digitransit, isListed: (route: NamedAlert["entities"][number]) => boolean, said: AlertInfo[], language: Language, from: number, until: number, now: number): Promise<string[]> {
+  try {
+    const { alerts } = await client.graph(ALERTS, {}, language);
+    const about = alerts.filter((a) => isDuring(a, from, until) && !said.some((s) => textOf(s) === textOf(a)) && (isForAll(a) || (a.alertSeverityLevel !== "INFO" && a.entities.some(isListed))));
+    const groups = once(about).toSorted((g, h) => bySeverity(g[0]!, h[0]!) || Number(h.some(isForAll)) - Number(g.some(isForAll)));
+    const lines = groups.slice(0, MOST_NOTICES).map((g) => {
+      const which = g.some(isForAll) ? FOR_ALL : listed([...new Set(g.flatMap((a) => a.entities.filter(isListed)).map((e) => lineOf(e.mode, e)))]);
+      return notice(g[0]!, `${g[0]!.alertSeverityLevel === "INFO" ? "HSL's notice" : "Disruption"} for ${which}`, language, now);
+    });
+    return groups.length > MOST_NOTICES ? [...lines, `${groups.length - MOST_NOTICES} more: hsl_disruptions tells them.`] : lines;
+  } catch (err) {
+    // The departures themselves are fine without it
+    if (err instanceof Tell) return ["Whether HSL tells of disruptions couldn't be checked."];
+    throw err;
+  }
 }

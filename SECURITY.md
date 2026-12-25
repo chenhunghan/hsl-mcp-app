@@ -19,6 +19,7 @@ Where you live and work, and where you go when. And your Digitransit key: whoeve
 | Your Digitransit key | You put in another one, or delete everything |
 | Your places: the name you gave, the address, its location | You delete them |
 | When Digitransit refused, and until when nothing is asked | The next answer |
+| How many times you deleted everything, only the number | It stays |
 
 Journeys and searches aren't kept. The results of place searches stay in memory for up to a day, so that the same one isn't asked twice. Nothing is logged, and there's no telemetry.
 
@@ -30,7 +31,7 @@ Journeys and searches aren't kept. The results of place searches stay in memory 
 
 ## Asking Digitransit
 
-Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour. After a refusal nothing is asked for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer.
+Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour; on your own computer, each assistant that uses it counts by itself. After a refusal none of them asks for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer.
 
 It only reads. There's nothing here that could change something at HSL or Digitransit.
 

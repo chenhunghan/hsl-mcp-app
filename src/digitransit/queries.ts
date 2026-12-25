@@ -6,7 +6,9 @@
 import { z } from "zod";
 import type { Query } from "./client.js";
 
-const list = <T extends z.ZodType>(of: T) => z.array(of.nullable()).nullish().transform((all) => (all ?? []).filter((one) => one !== null) as NonNullable<z.output<T>>[]);
+/** What the question is for. Without it the question has failed, and that must not look like none */
+const needed = <T extends z.ZodType>(of: T) => z.array(of.nullable()).transform((all) => all.filter((one) => one !== null) as NonNullable<z.output<T>>[]);
+const list = <T extends z.ZodType>(of: T) => needed(of).nullish().transform((all) => all ?? []);
 const text = z.string().nullish();
 
 const STOP = "gtfsId name code platformCode zoneId parentStation { gtfsId name }";
@@ -142,7 +144,7 @@ const Departure = z.object({
 export type DepartureInfo = z.infer<typeof Departure>;
 const WHICH = "startTime: $from, numberOfDepartures: $count, timeRange: 86400, omitNonPickups: true, omitCanceled: false";
 
-const Departures = z.object({ stops: list(Stop.extend({ alerts: list(Alert), stoptimesWithoutPatterns: list(Departure) })) });
+const Departures = z.object({ stops: needed(Stop.extend({ alerts: list(Alert), stoptimesWithoutPatterns: list(Departure) })) });
 export const DEPARTURES: Query<z.infer<typeof Departures>> = {
   text: `query HslMcpDepartures($ids: [String], $from: Long, $count: Int) {
   stops(ids: $ids) { ${STOP} alerts { ${ALERT} } stoptimesWithoutPatterns(${WHICH}) { ${DEPARTURE} } }
@@ -150,7 +152,7 @@ export const DEPARTURES: Query<z.infer<typeof Departures>> = {
   answer: Departures,
 };
 
-const ByPattern = z.object({ stops: list(Stop.extend({ alerts: list(Alert), stoptimesForPatterns: list(z.object({ stoptimes: list(Departure) })) })) });
+const ByPattern = z.object({ stops: needed(Stop.extend({ alerts: list(Alert), stoptimesForPatterns: list(z.object({ stoptimes: list(Departure) })) })) });
 /** The next ones of every line: one that seldom comes would be missing from the list of the next ones of all */
 export const DEPARTURES_BY_LINE: Query<z.infer<typeof ByPattern>> = {
   text: `query HslMcpDeparturesByLine($ids: [String], $from: Long, $count: Int) {
@@ -161,13 +163,9 @@ export const DEPARTURES_BY_LINE: Query<z.infer<typeof ByPattern>> = {
 
 // Disruptions
 
-const Alerts = z.object({
-  alerts: list(
-    Alert.extend({
-      entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text })),
-    }),
-  ),
-});
+const Named = Alert.extend({ entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text })) });
+export type NamedAlert = z.infer<typeof Named>;
+const Alerts = z.object({ alerts: needed(Named) });
 export const ALERTS: Query<z.infer<typeof Alerts>> = {
   text: `query HslMcpAlerts { alerts(feeds: ["HSL"]) { ${ALERT} entities { __typename ... on Route { shortName mode } ... on Stop { name code } } } }`,
   answer: Alerts,

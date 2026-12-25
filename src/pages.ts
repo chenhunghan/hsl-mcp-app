@@ -61,7 +61,7 @@ export async function ourPage(setting: Setting, query: URLSearchParams, sent: UR
     case "save":
       return save(here, sent!);
     case "remove":
-      await here.keeper.remove(Number(value("n")));
+      await here.keeper.remove(Number(value("n")), value("name"));
       return places(here);
   }
   if (sent) return undefined;
@@ -137,7 +137,7 @@ async function onePlace(here: Here, n: number): Promise<Response> {
   const { w, show, to, keeper, form } = here;
   const found = (await keeper.list()).find((p) => p.n === n);
   if (!found) return places(here);
-  return show({ title: found.name, body: `<p>${escapeHtml(found.address)}</p>${end(form("name", `<button class="go">${w.changePlace}</button>`, { name: found.name }), form("remove", `<button class="quiet">${w.deletePlace}</button>`, { n: String(n) }), quietLink(to({ show: "places" }), w.back))}` });
+  return show({ title: found.name, body: `<p>${escapeHtml(found.address)}</p>${end(form("name", `<button class="go">${w.changePlace}</button>`, { name: found.name }), form("remove", `<button class="quiet">${w.deletePlace}</button>`, { n: String(n), name: found.name }), quietLink(to({ show: "places" }), w.back))}` });
 }
 
 function addPlace({ w, show, form, to }: Here): Response {

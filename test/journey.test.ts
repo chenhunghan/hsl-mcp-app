@@ -177,6 +177,52 @@ test("when nothing is planned, it says why, and nothing that could be taken for 
   expect(far).toMatchObject({ isError: true, text: expect.stringContaining("HSL's timetables don't reach Tue 1 Jun 2027") });
 });
 
+test("an empty time is none, and the other one counts", async () => {
+  const { call } = await assistant();
+  const asked = async (times: object) => /^Asked for: (.*)/m.exec((await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", ...times })).text)?.[1];
+  expect(await asked({ leave_at: "18:00", arrive_by: "" })).toBe("leave at Wed 23 Dec 2026, 18:00");
+  expect(await asked({ leave_at: " ", arrive_by: "18:00" })).toBe("arrive by Wed 23 Dec 2026, 18:00");
+  expect(await asked({ leave_at: "", arrive_by: "" })).toBe("leave now");
+});
+
+test("arrive by: no journey that has left, and it's said when it's too late", async () => {
+  const { call, fake } = await assistant();
+  const plan = (to: string, arrive_by: string) => call("hsl_plan_journey", { from: "Töölöntori", to, arrive_by, options: 5 });
+  // The planner knows no clock: it gives those that are there in time, whether they've left or not
+  expect(await plan("Helsinki Airport", "17:20")).toEqual({ isError: true, text: "It's now Wed 23 Dec 2026, 16:52 in Helsinki.\nIt's too late to be there by 17:20: the last journey that arrives in time began at 16:29. Ask again without arrive_by for the quickest one now." });
+  const { text } = await plan("Helsinki Airport", "17:50");
+  const starts = options(text).map((l) => /at (\d\d:\d\d)/.exec(l)![1]!);
+  expect(starts.length).toBeGreaterThan(0);
+  for (const start of starts) expect(start >= "16:52", text).toBe(true);
+  // Late, so it can still be caught
+  fake.late["M1 16:36"] = 240;
+  expect(options((await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", arrive_by: "17:06" })).text).join()).toContain("Metro M1 leaves Kamppi at 16:56");
+});
+
+test("a walk is called better than any ride only when the planner says so", async () => {
+  const { call, fake } = await assistant();
+  const time = (clock: string) => ({ scheduledTime: `2026-12-23T${clock}:00+02:00` });
+  const answer = (code: string | undefined, start: string, end: string, rides: object[] = []) => {
+    const legs = [{ mode: "WALK", distance: 6000, transitLeg: false, start: time(start), end: time(end), from: { name: "a" }, to: { name: "b" } }];
+    const node = { start: time(start).scheduledTime, end: time(end).scheduledTime, walkDistance: 6000, numberOfTransfers: 0, legs };
+    fake.instead = (h) => (h.name === "HslMcpPlan" ? { status: 200, body: JSON.stringify({ data: { planConnection: { routingErrors: code ? [{ code }] : [], pageInfo: {}, edges: [{ node }, ...rides] } } }) } : undefined);
+  };
+  const plan = async (more = {}) => (await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", ...more })).text;
+  answer("WALKING_BETTER_THAN_TRANSIT", "16:53", "18:13");
+  expect(await plan()).toContain("On foot all the way, which is better than any ride: 6.0 km, 80 min.");
+  answer("NO_TRANSIT_CONNECTION", "16:53", "18:13");
+  expect(await plan()).toContain("On foot all the way: 6.0 km, 80 min. No ride was found for this time.");
+  const metro = { start: time("16:40").scheduledTime, end: time("16:50").scheduledTime, numberOfTransfers: 0, legs: [{ mode: "SUBWAY", transitLeg: true, start: time("16:40"), end: time("16:50"), from: {}, to: {} }] };
+  answer(undefined, "16:55", "17:00", [{ node: metro }]);
+  expect(await plan({ arrive_by: "17:00" })).toContain("On foot all the way: 6.0 km, 5 min. The rides that arrive in time have left.");
+  // It's 16:52:51, so what began at 16:52:00 has left
+  answer("NO_TRANSIT_CONNECTION", "16:52", "18:00");
+  expect(await plan({ arrive_by: "18:00" })).toContain("too late to be there by 18:00: the last journey that arrives in time began at 16:52.");
+  // Too late on foot as well
+  answer("NO_TRANSIT_CONNECTION", "16:40", "18:00");
+  expect(await plan({ arrive_by: "18:00" })).toContain("too late to be there by 18:00: the last journey that arrives in time began at 16:40.");
+});
+
 test("on foot all the way is said too, and alone when there's no ride", async () => {
   const { call } = await assistant();
   const { text } = await call("hsl_plan_journey", { from: "Kamppi", to: "Kauppatori" });

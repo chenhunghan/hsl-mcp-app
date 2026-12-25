@@ -29,7 +29,7 @@ const language = z.enum(["fi", "sv", "en"]).default("en").describe("Of stop name
 const PLACE = 'As the person said it: an address with its town, a station, stop or well-known place, a stop\'s code such as H1234, "latitude,longitude", the name of a saved place such as "home", or a text in quotes from an earlier answer';
 const place = (what: string) => z.string().min(1).max(200).describe(`${what} ${PLACE}`);
 const time = (what: string) => z.string().max(40).optional().describe(`${what} ${HOW_TO_SAY}`);
-const line = z.string().min(1).max(20).optional().describe('One line, such as "550", "M1" or "tram 4"');
+const line = z.string().min(1).max(20).optional().describe('One line, such as "550", "M1" or "tram 4", or one kind: "metro"');
 
 /** How a person gets to the pages for the key and the saved places. It differs between their own computer and Cloudflare. */
 export interface WayToSettings {
