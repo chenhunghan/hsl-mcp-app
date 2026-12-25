@@ -45,7 +45,7 @@ export async function journey(client: Digitransit, places: Places, wish: Wish, n
   const trip: Trip = { from: from.place, to: to.place, at: time.at, arrive: arriveBy !== undefined, prefer: wish.prefer, stepFree: wish.step_free };
   const found = await plan(client, trip, wish.options, language);
   // The planner has no clock: for "arrive by" it also gives those that have left
-  const isAhead = (way: ItineraryInfo) => !trip.arrive || minutesBetween(Date.parse(way.start), now) <= 0;
+  const isAhead = (way: ItineraryInfo) => !trip.arrive || Date.parse(way.start) >= now;
   const rides = found.rides.filter(isAhead).slice(0, wish.options);
   const walk = found.walk && isAhead(found.walk) ? found.walk : undefined;
   if (!rides.length && !walk) {

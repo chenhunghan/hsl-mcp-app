@@ -215,6 +215,9 @@ test("a walk is called better than any ride only when the planner says so", asyn
   const metro = { start: time("16:40").scheduledTime, end: time("16:50").scheduledTime, numberOfTransfers: 0, legs: [{ mode: "SUBWAY", transitLeg: true, start: time("16:40"), end: time("16:50"), from: {}, to: {} }] };
   answer(undefined, "16:55", "17:00", [{ node: metro }]);
   expect(await plan({ arrive_by: "17:00" })).toContain("On foot all the way: 6.0 km, 5 min. The rides that arrive in time have left.");
+  // It's 16:52:51, so what began at 16:52:00 has left
+  answer("NO_TRANSIT_CONNECTION", "16:52", "18:00");
+  expect(await plan({ arrive_by: "18:00" })).toContain("too late to be there by 18:00: the last journey that arrives in time began at 16:52.");
   // Too late on foot as well
   answer("NO_TRANSIT_CONNECTION", "16:40", "18:00");
   expect(await plan({ arrive_by: "18:00" })).toContain("too late to be there by 18:00: the last journey that arrives in time began at 16:40.");
