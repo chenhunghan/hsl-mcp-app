@@ -27,7 +27,7 @@ export function lineWanted(said: string): LineWanted | undefined {
   const names = text.match(/(?:\b\p{L} ?)?\d+\p{L}*(?: \p{L}\b)?|\b\p{L}\b/gu);
   const mode = KINDS.find(([, words]) => text.split(" ").some((w) => words.test(w)))?.[0];
   if (!names && mode) return { mode };
-  return { names: (names ?? [text]).map((n) => n.replace(/ /g, "")) };
+  return { names: (names ?? [text.replace(/^(?:the|line|linja|linje) /, "")]).map((n) => n.replace(/ /g, "")) };
 }
 type Route = { shortName?: string | null | undefined; longName?: string | null | undefined; mode?: string | null | undefined };
 export const isLine = (wanted: LineWanted, { shortName, longName, mode }: Route): boolean => ("mode" in wanted ? wanted.mode === mode : wanted.names.includes(fold(shortName ?? longName ?? "").replace(/ /g, "")));

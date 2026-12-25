@@ -4,7 +4,7 @@ import { type AlertInfo, DEPARTURES, DEPARTURES_BY_LINE, type DepartureInfo, typ
 import { fold, inWords, type Place, type Places } from "./places.js";
 import { Tell } from "./tell.js";
 import { clockOn, dayAndClock, dayOf, readWhen } from "./time.js";
-import { alertEnd, alertText, bySeverity, choicesText, credit, distance, header, isDuring, lineOf, liveness, once, stopName } from "./words.js";
+import { alertEnd, alertText, bySeverity, choicesText, credit, distance, header, isDuring, isLine, lineOf, linesInWords, lineWanted, liveness, once, stopName } from "./words.js";
 
 export interface DepartureWish {
   stop: string;
@@ -34,14 +34,14 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
   if (!ids.length && place.stop && place.kind === "stop") ids = [place.stop];
   if (!ids.length) throw new Tell(`There's no stop within ${NEAR} m of ${inWords(place)}. hsl_plan_journey finds the way from there.`);
 
-  const wanted = wish.line === undefined ? undefined : fold(wish.line).replace(/^(bus|tram|metro|train|line|linja|ratikka|bussi|juna|buss|sparvagn|tag|linje) /, "").replace(/ /g, "");
+  const wanted = wish.line === undefined ? undefined : lineWanted(wish.line);
   const ask = async (ids: string[]) => {
     const which = { ids, from: Math.floor(time.at / 1000), count: wanted === undefined ? wish.count : Math.min(wish.count, 5) };
     const boards =
       wanted === undefined
         ? (await client.graph(DEPARTURES, which, language)).stops.map((s) => ({ stop: s, alerts: s.alerts, all: s.stoptimesWithoutPatterns }))
         : (await client.graph(DEPARTURES_BY_LINE, which, language)).stops.map((s) => ({ stop: s, alerts: s.alerts, all: s.stoptimesForPatterns.flatMap((p) => p.stoptimes) }));
-    return { boards, leaving: boards.flatMap(({ stop, all }) => all.map((d) => leavingOf(stop, d))).filter((d) => d && (wanted === undefined || fold(d.name).replace(/ /g, "") === wanted)) as Leaving[] };
+    return { boards, leaving: boards.flatMap(({ stop, all }) => all.map((d) => leavingOf(stop, d))).filter((d) => d && (wanted === undefined || isLine(wanted, d.route))) as Leaving[] };
   };
   let { boards, leaving } = await ask(ids);
   let around = !isStop;
@@ -61,8 +61,8 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
     header(now),
     where,
     ...[...found.notes, ...time.notes].map((n) => `Note: ${n}`),
-    `Departures${wish.line ? ` of line ${wish.line}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
-    ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wish.line ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
+    `Departures${wanted ? ` of ${linesInWords(wanted, wish.line!)}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
+    ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wanted ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
     ...stopNotices(boards.flatMap((b) => b.alerts), language, time.at, now),
     "This says when something leaves, not where the person should change. To get somewhere, use hsl_plan_journey.",
     credit(now),
@@ -83,8 +83,7 @@ function sameName(near: Near[], place: Place): Near[] {
 
 interface Leaving {
   stop: StopInfo;
-  /** The line alone, to compare */
-  name: string;
+  route: NonNullable<DepartureInfo["trip"]>["route"];
   line: string;
   headsign: string;
   at: number;
@@ -99,7 +98,7 @@ function leavingOf(stop: StopInfo, d: DepartureInfo): Leaving | undefined {
   const estimated = d.realtime ? (d.serviceDay + (d.realtimeDeparture ?? d.scheduledDeparture)) * 1000 : undefined;
   const isCancelled = d.realtimeState === "CANCELED";
   const { route } = d.trip;
-  return { stop, name: route.shortName ?? route.longName ?? "", line: lineOf(route.mode, route, d.trip.isReplacement), headsign: d.headsign ?? d.trip.tripHeadsign ?? "an unknown destination", scheduled, estimated, at: isCancelled ? scheduled : (estimated ?? scheduled), isCancelled };
+  return { stop, route, line: lineOf(route.mode, route, d.trip.isReplacement), headsign: d.headsign ?? d.trip.tripHeadsign ?? "an unknown destination", scheduled, estimated, at: isCancelled ? scheduled : (estimated ?? scheduled), isCancelled };
 }
 
 function stopNotices(alerts: AlertInfo[], language: Language, at: number, now: number): string[] {

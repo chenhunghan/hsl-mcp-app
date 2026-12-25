@@ -32,6 +32,18 @@ test("one line: a later variant that the service lists first doesn't come first 
   expect(none.text).toContain("None in the next 24 hours. Does this line stop here?");
 });
 
+test("a line is found by the words that the answers and people use for it", async () => {
+  const { call } = await assistant();
+  const lines = async (line: string, stop = "Kamppi") => [...new Set(times((await call("hsl_departures", { stop, line, count: 3 })).text).map((l) => l.split(" ").slice(1, 3).join(" ")))];
+  for (const line of ["the M1", "metro line M1", "M1 metro", "metrolinja M1", "M 1"]) expect(await lines(line), line).toEqual(["metro M1"]);
+  for (const line of ["bus line 37", "replacement bus 37", "bussi 37", "37 bus"]) expect(await lines(line), line).toEqual(["bus 37"]);
+  for (const line of ["P train", "juna P"]) expect(await lines(line, "Pasila"), line).toEqual(["train P"]);
+  // All of one kind, also when only a stop next to it has them
+  expect(await lines("the metro")).toEqual(["metro M1", "metro M2"]);
+  expect((await lines("bus")).every((l) => l.startsWith("bus "))).toBe(true);
+  expect((await call("hsl_departures", { stop: "Kamppi", line: "metro" })).text).toContain("Departures of the metro lines from now:");
+});
+
 test("one stop by its code is that side of the street only", async () => {
   const { call } = await assistant();
   const { text } = await call("hsl_departures", { stop: "H1310", count: 2 });
