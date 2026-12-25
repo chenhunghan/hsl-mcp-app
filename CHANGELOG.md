@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.3.0](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.2.0...hsl-mcp-app-v0.3.0) (2026-12-25)
+
+
+### Features
+
+* assistants may use this in routines, and are told to be proactive ([#8](https://github.com/chenhunghan/hsl-mcp-app/issues/8)) ([c3aa8ba](https://github.com/chenhunghan/hsl-mcp-app/commit/c3aa8baf743ea7cdae6309b815d2f404d1b1eb54))
+
+
+### Bug Fixes
+
+* ask which of two shops near each other is meant ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* call a walk better than any ride only when it is ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* delete only the place that the page names ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* don't call a new key refused, or end a pause, because of a late answer ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* find a saved place by the name you gave it ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* keep no key after everything was deleted, also when it was still being checked ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* keep two places apart whose names are signs, such as 🏠 and ❤️ ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* know "Central Station, Helsinki" as well as "Helsinki Central Station" ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* leave out journeys that have already left when you want to arrive by a time ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* list one line's departures without a hole ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* never say that there are no disruptions or departures when that couldn't be found out ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* plan for the time you asked for when the assistant leaves the other one empty ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* say it when a place has another postcode than the one you gave ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* say with a stop's departures that there's a strike or that a line stands still ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* take a time that has just passed as now, and say it when another day is taken ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* tell of a strike or a stopped metro when asked about one line ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+* understand lines in more words, such as "the M1", "ferry 19" and "the metro" ([6184fd9](https://github.com/chenhunghan/hsl-mcp-app/commit/6184fd986c0d23a74d1b62b9cc8e10ef55d80b2b))
+
 ## [0.2.0](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.1.1...hsl-mcp-app-v0.2.0) (2026-12-23)
 
 
