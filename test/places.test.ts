@@ -142,6 +142,17 @@ test("addresses: that house, and no number that nobody said", async () => {
   expect(await find("Oodi")).toMatchObject({ is: expect.stringContaining("Oodi"), notes: [expect.stringContaining('Nothing is called exactly "Oodi"')] });
 });
 
+test("a postcode that isn't the address's own is told", async () => {
+  const { find } = await finderOf([{ label: "Koivukuja 3, Vantaa", layer: "address", postcode: "01390", at: [60.32, 24.85] }]);
+  expect(await find("Koivukuja 3, 00750")).toMatchObject({ is: "Koivukuja 3, Vantaa", notes: ["What was taken is in 01390 Vantaa, not in 00750. Check with the person."] });
+  // With the town it's the right one, whatever the postcode
+  expect(await find("Koivukuja 3, 00750 Vantaa")).toMatchObject({ is: "Koivukuja 3, Vantaa", notes: ["What was taken is in 01390 Vantaa, not in 00750."] });
+  for (const said of ["Koivukuja 3, 01390", "Koivukuja 3, 01390 Vantaa", "Koivukuja 3"]) expect(await find(said), said).toMatchObject({ is: "Koivukuja 3, Vantaa", notes: [] });
+  // A long street is in several: only its middle, which was taken, is in this one
+  const street = await finderOf([{ label: "Mannerheimintie, Helsinki", layer: "street", postcode: "00100", at: [60.19, 24.91] }]);
+  expect(await street.find("Mannerheimintie, 00270 Helsinki")).toMatchObject({ notes: [expect.stringContaining("the middle of the street was used"), "What was taken is in 00100 Helsinki, not in 00270."] });
+});
+
 test("a stop by its code or id, and coordinates", async () => {
   const { find, refusal, places } = await finder();
   expect(await find("H0017")).toMatchObject({ is: "Kamppi, Helsinki", stop: "HSL:1040601", kind: "stop" });

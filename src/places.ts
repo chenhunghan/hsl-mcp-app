@@ -361,6 +361,7 @@ export class Places {
     }
     if (twin) notes.push(`Another one called that is ${Math.round(metres(first, twin))} m from it: ${placeOf(twin).label}.`);
     if (place.kind === "street" && !SQUARE.test(first.name)) notes.push(`No house number was given for ${place.label}, so the middle of the street was used. Ask for the number.`);
+    if (asked.postcode && !first.stop && first.postcode && first.postcode !== asked.postcode) notes.push(`What was taken is in ${first.postcode}${first.town ? ` ${first.town}` : ""}, not in ${asked.postcode}.${asked.area.length ? "" : " Check with the person."}`);
     return { place, notes };
   }
 }
