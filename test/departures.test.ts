@@ -216,6 +216,19 @@ test("a strike or a stopped line is said with the departures it concerns, and th
   expect(without.text).toContain("Whether HSL tells of disruptions couldn't be checked.");
 });
 
+test("what's wrong with a line at the stop asked about is said with its departures, also when it only informs", async () => {
+  const { call, fake } = await assistant();
+  const skipped: Alert = { header: { en: "Skipped" }, text: { fi: "Ei pysähdy.", en: "Bus 18 doesn't stop here." }, from: THEN - HOUR, to: THEN + HOUR, lineAtStop: [["H1309", "18"]] };
+  const notices = async (args: object) => (await call("hsl_departures", { count: 1, ...args })).text.split("\n").filter((l) => /^(Disruption|HSL's notice)/.test(l));
+  const said = "Disruption for bus 18 at Töölöntori (stop H1309): Bus 18 doesn't stop here. (until Wed 23 Dec 2026, 17:52)";
+  fake.alerts = [skipped];
+  // Its departures may be missing just because of it, so it's told whatever is listed
+  for (const args of [{ stop: "H1309" }, { stop: "H1309", line: "18" }, { stop: "Töölöntori" }]) expect(await notices(args)).toEqual([said]);
+  for (const args of [{ stop: "H1309", line: "4" }, { stop: "H1241" }, { stop: "H1241", line: "18" }]) expect(await notices(args)).toEqual([]);
+  fake.alerts = [{ ...skipped, severity: "INFO" }];
+  expect(await notices({ stop: "H1309" })).toEqual([said.replace("Disruption", "HSL's notice")]);
+});
+
 test("a notice is told for all traffic when there's no room for it among the stop's own", async () => {
   const { call, fake } = await assistant();
   const own = ["One", "Two", "Three"].map((text): Alert => ({ header: { en: text }, text: { fi: text, en: `${text}.` }, severity: "SEVERE", from: THEN - HOUR, to: THEN + HOUR, stops: ["H1309"] }));

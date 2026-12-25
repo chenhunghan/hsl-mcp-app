@@ -164,12 +164,12 @@ export const DEPARTURES_BY_LINE: Query<z.infer<typeof ByPattern>> = {
 // Disruptions
 
 const Lines = list(z.object({ shortName: text, mode: text }));
-const Named = Alert.extend({ entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text, routes: Lines, stops: list(z.object({ routes: Lines })), route: z.object({ shortName: text, mode: text }).nullish(), stop: z.object({ name: z.string(), code: text }).nullish() })) });
+const Named = Alert.extend({ entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text, routes: Lines, stops: list(z.object({ routes: Lines })), route: z.object({ shortName: text, mode: text }).nullish(), stop: z.object({ gtfsId: z.string(), name: z.string(), code: text }).nullish() })) });
 export type NamedAlert = z.infer<typeof Named>;
 const Alerts = z.object({ alerts: needed(Named) });
 /** A whole station has no lines of its own: its platforms have them */
 export const ALERTS: Query<z.infer<typeof Alerts>> = {
-  text: `query HslMcpAlerts { alerts(feeds: ["HSL"]) { ${ALERT} entities { __typename ... on Route { shortName mode } ... on Stop { name code routes { shortName mode } stops { routes { shortName mode } } } ... on StopOnRoute { route { shortName mode } stop { name code } } } } }`,
+  text: `query HslMcpAlerts { alerts(feeds: ["HSL"]) { ${ALERT} entities { __typename ... on Route { shortName mode } ... on Stop { name code routes { shortName mode } stops { routes { shortName mode } } } ... on StopOnRoute { route { shortName mode } stop { gtfsId name code } } } } }`,
   answer: Alerts,
 };
 

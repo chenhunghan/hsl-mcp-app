@@ -2,7 +2,7 @@
 import type { Digitransit, Language } from "./digitransit/client.js";
 import { ALERTS, type NamedAlert } from "./digitransit/queries.js";
 import { clock } from "./time.js";
-import { alertText, alertTime, bySeverity, credit, FOR_ALL, header, isForAll, isLine, lineOf, lineWanted, linesInWords, listed, once, stopName } from "./words.js";
+import { alertText, alertTime, bySeverity, credit, FOR_ALL, header, isForAll, isLine, lineNamed, lineWanted, linesInWords, listed, once } from "./words.js";
 
 export interface DisruptionWish {
   line?: string | undefined;
@@ -44,7 +44,7 @@ export async function disruptions(client: Digitransit, { line, limit, language }
     const time = timesOf(g, now);
     const text = `${alertText(a, 260, language)}${time ? ` (${time})` : ""}`;
     if (!isTrouble(g)) return `HSL's notice for ${FOR_ALL}: ${text}`;
-    const about = [...new Set(g.flatMap((x) => x.entities).flatMap((e) => (e.__typename === "Agency" ? [FOR_ALL] : e.shortName ? [lineOf(e.mode, e)] : e.route && e.stop ? [`${lineOf(e.route.mode, e.route)} at ${stopName(e.stop)}`] : e.name ? [`stop ${e.name}${e.code ? ` ${e.code}` : ""}`] : [])))];
+    const about = [...new Set(g.flatMap((x) => x.entities).flatMap((e) => (e.__typename === "Agency" ? [FOR_ALL] : e.shortName || e.route ? [lineNamed(e)] : e.name ? [`stop ${e.name}${e.code ? ` ${e.code}` : ""}`] : [])))];
     return `- ${a.alertSeverityLevel === "SEVERE" ? "SEVERE: " : ""}${about.length ? `${listed(about)}: ` : ""}${text}`;
   });
   const which = wanted ? ` for ${linesInWords(wanted, line!)}` : "";

@@ -40,6 +40,9 @@ export function stopName(stop: Pick<StopInfo, "name" | "code"> & Partial<Pick<St
   return signs.length ? `${stop.name} (${signs.join(", ")})` : stop.name;
 }
 
+/** What a notice names: "bus 18", or "bus 18 at Töölöntori (stop H1309)" when it's about that stop only */
+export const lineNamed = (e: NamedAlert["entities"][number]): string => (e.route && e.stop ? `${lineOf(e.route.mode, e.route)} at ${stopName(e.stop)}` : lineOf(e.mode, e));
+
 /** Whether a time comes from the vehicle itself or from the timetable, which is the difference between "it comes" and "it should come" */
 export function liveness(scheduled: number, estimated: number | undefined): string {
   if (estimated === undefined) return "timetable";
