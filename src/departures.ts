@@ -55,7 +55,10 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
 
   const shown = leaving.toSorted((a, b) => a.at - b.at).slice(0, wish.count);
   const until = Math.max(time.at + 2 * 3_600_000, ...shown.map((d) => d.at));
-  const atStop = boards.flatMap((b) => b.alerts).filter((a) => isDuring(a, time.at, until));
+  const atStop = once(boards.flatMap((b) => b.alerts).filter((a) => isDuring(a, time.at, until)))
+    .map(([a]) => a!)
+    .toSorted(bySeverity)
+    .slice(0, 3);
   const metresTo = new Map(near.map((s) => [s.gtfsId, s.distance]));
   const where = around ? `Stops within ${NEAR} m of ${inWords(place)}` : place.kind !== "stop" ? `Station: ${place.label}` : place.exact && boards[0] ? `Stop: ${stopName(boards[0].stop)}` : `All stops called ${place.label}`;
   const line = (d: Leaving): string =>
@@ -66,7 +69,7 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
     ...[...found.notes, ...time.notes].map((n) => `Note: ${n}`),
     `Departures${wanted ? ` of ${linesInWords(wanted, wish.line!)}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
     ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wanted ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
-    ...stopNotices(atStop, language, now),
+    ...atStop.map((a) => notice(a, "Disruption at the stop", language, now)),
     ...(await lineNotices(client, (e) => (wanted ? isLine(wanted, e) : !!e.shortName && shown.some(({ route }) => route.shortName === e.shortName && route.mode === e.mode)), atStop, language, time.at, until, now)),
     "This says when something leaves, not where the person should change. To get somewhere, use hsl_plan_journey.",
     credit(now),
@@ -107,10 +110,6 @@ function leavingOf(stop: StopInfo, d: DepartureInfo): Leaving | undefined {
 
 /** "Disruption at the stop: The stop has moved. (until Thu 24 Dec 2026, 04:00)" */
 const notice = (a: AlertInfo, about: string, language: Language, now: number): string => `${about}: ${alertText(a, 260, language)}${alertTime(a, now) ? ` (${alertTime(a, now)})` : ""}`;
-function stopNotices(alerts: AlertInfo[], language: Language, now: number): string[] {
-  const groups = once(alerts).toSorted(([a], [b]) => bySeverity(a!, b!));
-  return groups.slice(0, 3).map(([a]) => notice(a!, "Disruption at the stop", language, now));
-}
 
 const MOST_NOTICES = 2;
 /** A stop's own notices tell nothing of a strike or a line that stands still. What only informs about a line is left to hsl_disruptions: most of it is about timetables */

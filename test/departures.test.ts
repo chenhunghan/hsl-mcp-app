@@ -125,7 +125,7 @@ test("asked about one line, a notice for all of HSL's traffic is told too", asyn
 test("the metro, the trams or a line in a person's own words: no all-clear while something is wrong", async () => {
   const { call, fake } = await assistant();
   fake.alerts = [noMetro];
-  for (const line of ["metro", "the metro", "Metro line", "M1 metro", "metrolinja M1", "M 1", "m1/m2", "tunnelbana", "M2 to Tapiola", "all lines"]) {
+  for (const line of ["metro", "the metro", "Metro line", "M1 metro", "metrolinja M1", "M 1", "m1/m2", "M1 / M 2", "M 1 / M 2", "tunnelbana", "M2 to Tapiola", "all lines"]) {
     expect((await call("hsl_disruptions", { line })).text, line).toContain("- SEVERE: metro M1, metro M2: The metro is not running.");
   }
   expect((await call("hsl_disruptions", { line: "tram" })).text).toContain("HSL tells of no disruptions for the tram lines now");
@@ -173,6 +173,34 @@ test("a strike or a stopped line is said with the departures it concerns, and th
   const without = await call("hsl_departures", { stop: "Kamppi", count: 2 });
   expect(times(without.text)).toHaveLength(2);
   expect(without.text).toContain("Whether HSL tells of disruptions couldn't be checked.");
+});
+
+test("a notice is told for all traffic when there's no room for it among the stop's own", async () => {
+  const { call, fake } = await assistant();
+  const own = ["One", "Two", "Three"].map((text): Alert => ({ header: { en: text }, text: { fi: text, en: `${text}.` }, severity: "SEVERE", from: THEN - HOUR, to: THEN + HOUR, stops: ["H1309"] }));
+  const both = strike({ severity: "WARNING", stops: ["H1309"] });
+  const notices = async () => (await call("hsl_departures", { stop: "H1309", count: 1 })).text.split("\n").filter((l) => /^(Disruption|HSL's notice)/.test(l)).map((l) => l.split(".")[0]);
+  fake.alerts = [...own, both];
+  expect(await notices()).toEqual(["Disruption at the stop: One", "Disruption at the stop: Two", "Disruption at the stop: Three", "Disruption for all traffic: All HSL traffic is stopped because of a strike"]);
+  // With room for it there, it's told once
+  fake.alerts = [...own.slice(1), both];
+  expect(await notices()).toEqual(["Disruption at the stop: Two", "Disruption at the stop: Three", "Disruption at the stop: All HSL traffic is stopped because of a strike"]);
+});
+
+test("a question that failed is never told as nothing found", async () => {
+  const { call, fake } = await assistant();
+  const failed = (field: string) => ({ status: 200, body: JSON.stringify({ data: { [field]: null }, errors: [{ message: "Something failed" }] }) });
+  fake.instead = (h) => (h.name === "HslMcpAlerts" ? failed("alerts") : undefined);
+  const all = await call("hsl_disruptions");
+  expect(all.isError).toBe(true);
+  expect(all.text).not.toContain("no disruptions");
+  expect((await call("hsl_departures", { stop: "H1309", count: 1 })).text).toContain("Whether HSL tells of disruptions couldn't be checked.");
+  fake.instead = (h) => (h.name?.startsWith("HslMcpDepartures") ? failed("stops") : undefined);
+  for (const line of [undefined, "18"]) {
+    const { isError, text } = await call("hsl_departures", { stop: "H1309", ...(line && { line }) });
+    expect(isError).toBe(true);
+    expect(text).not.toContain("None in the next 24 hours");
+  }
 });
 
 test("no tool answers with more than it should", async () => {

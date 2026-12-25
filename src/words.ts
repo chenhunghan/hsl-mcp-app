@@ -24,7 +24,7 @@ export function lineWanted(said: string): LineWanted | undefined {
   const text = fold(said);
   if (/^(?:(?:the|all|any|every|hsl|lines?|kaikki|linjat|alla|linjer)(?: |$))*$/.test(text)) return undefined;
   // On the signs a line has a number or a single letter. "1 T" and "M 1" are one name
-  const names = text.match(/(?:\b\p{L} ?)?\d+\p{L}*(?: \p{L}\b)?|\b\p{L}\b/gu);
+  const names = text.match(/(?:\b\p{L} ?)?\d+\p{L}*(?: \p{L}\b(?! \d))?|\b\p{L}\b/gu);
   const mode = KINDS.find(([, words]) => text.split(" ").some((w) => words.test(w)))?.[0];
   if (!names && mode) return { mode };
   return { names: (names ?? [text.replace(/^(?:the|line|linja|linje) /, "")]).map((n) => n.replace(/ /g, "")) };
