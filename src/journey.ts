@@ -30,9 +30,11 @@ const when = (time: LegInfo["start"]): number => estimated(time) ?? at(time);
 
 export async function journey(client: Digitransit, places: Places, wish: Wish, now: number): Promise<string> {
   const { language } = wish;
-  if (wish.leave_at && wish.arrive_by) throw new Tell("Give either leave_at or arrive_by, not both.");
+  // Some assistants fill in what they don't use with nothing
+  const [leaveAt, arriveBy] = [wish.leave_at?.trim() || undefined, wish.arrive_by?.trim() || undefined];
+  if (leaveAt && arriveBy) throw new Tell("Give either leave_at or arrive_by, not both.");
   // Before anything is asked: a time that isn't clear costs no request
-  const time = readWhen(wish.arrive_by ?? wish.leave_at ?? "now", now, wish.arrive_by ? "arrive" : "leave");
+  const time = readWhen(arriveBy ?? leaveAt ?? "now", now, arriveBy ? "arrive" : "leave");
   const [from, to] = [await places.find(wish.from, language), await places.find(wish.to, language)];
   if (!("place" in from) || !("place" in to)) {
     const unclear = ([["from", from], ["to", to]] as const).flatMap(([role, found]) => ("place" in found ? [] : [choicesText(found, role)]));
@@ -40,7 +42,7 @@ export async function journey(client: Digitransit, places: Places, wish: Wish, n
   }
   if (from.place.stop ? from.place.stop === to.place.stop : metres(from.place, to.place) < 20) throw new Tell(`Both places were understood as ${inWords(to.place)}. Nothing was planned.`);
 
-  const trip: Trip = { from: from.place, to: to.place, at: time.at, arrive: wish.arrive_by !== undefined, prefer: wish.prefer, stepFree: wish.step_free };
+  const trip: Trip = { from: from.place, to: to.place, at: time.at, arrive: arriveBy !== undefined, prefer: wish.prefer, stepFree: wish.step_free };
   const found = await plan(client, trip, wish.options, language);
   if (!found.rides.length && !found.walk) throw new Tell(`${header(now)}\n${noneText(trip, found, inWords(from.place), inWords(to.place))}`);
 

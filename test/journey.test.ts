@@ -177,6 +177,14 @@ test("when nothing is planned, it says why, and nothing that could be taken for 
   expect(far).toMatchObject({ isError: true, text: expect.stringContaining("HSL's timetables don't reach Tue 1 Jun 2027") });
 });
 
+test("an empty time is none, and the other one counts", async () => {
+  const { call } = await assistant();
+  const asked = async (times: object) => /^Asked for: (.*)/m.exec((await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", ...times })).text)?.[1];
+  expect(await asked({ leave_at: "18:00", arrive_by: "" })).toBe("leave at Wed 23 Dec 2026, 18:00");
+  expect(await asked({ leave_at: " ", arrive_by: "18:00" })).toBe("arrive by Wed 23 Dec 2026, 18:00");
+  expect(await asked({ leave_at: "", arrive_by: "" })).toBe("leave now");
+});
+
 test("on foot all the way is said too, and alone when there's no ride", async () => {
   const { call } = await assistant();
   const { text } = await call("hsl_plan_journey", { from: "Kamppi", to: "Kauppatori" });
