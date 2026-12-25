@@ -161,13 +161,9 @@ export const DEPARTURES_BY_LINE: Query<z.infer<typeof ByPattern>> = {
 
 // Disruptions
 
-const Alerts = z.object({
-  alerts: list(
-    Alert.extend({
-      entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text })),
-    }),
-  ),
-});
+const Named = Alert.extend({ entities: list(z.object({ __typename: z.string(), shortName: text, mode: text, name: text, code: text })) });
+export type NamedAlert = z.infer<typeof Named>;
+const Alerts = z.object({ alerts: list(Named) });
 export const ALERTS: Query<z.infer<typeof Alerts>> = {
   text: `query HslMcpAlerts { alerts(feeds: ["HSL"]) { ${ALERT} entities { __typename ... on Route { shortName mode } ... on Stop { name code } } } }`,
   answer: Alerts,

@@ -1,13 +1,38 @@
 /** How answers say things: the same way everywhere, and short. */
 import type { Language } from "./digitransit/client.js";
-import type { AlertInfo, StopInfo } from "./digitransit/queries.js";
-import { inWords, type Place, refOf, type Resolved } from "./places.js";
+import type { AlertInfo, NamedAlert, StopInfo } from "./digitransit/queries.js";
+import { fold, inWords, type Place, refOf, type Resolved } from "./places.js";
 import { clock, dayAndClock, dayOf, minutesBetween, nowIs } from "./time.js";
 
 const MODES: Record<string, string> = { BUS: "bus", TRAM: "tram", SUBWAY: "metro", RAIL: "train", FERRY: "ferry" };
 /** "tram 4", "metro M1", "train P" */
 export const lineOf = (mode: string | null | undefined, route: { shortName?: string | null | undefined; longName?: string | null | undefined } | null | undefined, isReplacement?: boolean | null): string =>
   `${isReplacement ? "replacement " : ""}${MODES[mode ?? ""] ?? "ride"} ${route?.shortName ?? route?.longName ?? "without a number"}`;
+
+/** Words for a kind of traffic, in English, Finnish and Swedish: what they begin with, as in "buses", "bussilla" and "bussar" */
+const KINDS: [mode: string, words: RegExp][] = [
+  ["SUBWAY", /metro|^(?:subway|underground|tunnelban)/],
+  ["TRAM", /ratik|^(?:tram|light|raitio|raide|sparv|snabbsp)/],
+  ["BUS", /^bus/],
+  ["RAIL", /^(?:train|rail|commuter|juna|lahijuna|tag|pendel)/],
+  ["FERRY", /^(?:ferr|lautta|lautat|farj)/],
+];
+/** Lines by their names, or all of one kind */
+export type LineWanted = { names: string[] } | { mode: string };
+/** What's meant by "the M1", "bus line 37", "replacement bus 550" (an answer's own words) or "the metro". Undefined for "all lines" */
+export function lineWanted(said: string): LineWanted | undefined {
+  const text = fold(said);
+  if (/^(?:(?:the|all|any|every|hsl|lines?|kaikki|linjat|alla|linjer)(?: |$))*$/.test(text)) return undefined;
+  // On the signs a line has a number or a single letter. "1 T" and "M 1" are one name
+  const names = text.match(/(?:\b\p{L} ?)?\d+\p{L}*(?: \p{L}\b)?|\b\p{L}\b/gu);
+  const mode = KINDS.find(([, words]) => text.split(" ").some((w) => words.test(w)))?.[0];
+  if (!names && mode) return { mode };
+  return { names: (names ?? [text]).map((n) => n.replace(/ /g, "")) };
+}
+type Route = { shortName?: string | null | undefined; longName?: string | null | undefined; mode?: string | null | undefined };
+export const isLine = (wanted: LineWanted, { shortName, longName, mode }: Route): boolean => ("mode" in wanted ? wanted.mode === mode : wanted.names.includes(fold(shortName ?? longName ?? "").replace(/ /g, "")));
+/** "line 550", "the metro lines" */
+export const linesInWords = (wanted: LineWanted, said: string): string => ("mode" in wanted ? `the ${MODES[wanted.mode]} lines` : `line ${said}`);
 
 /** "Töölöntori (stop H1309)", "Lentoasema (V0531, platform 1)" */
 export function stopName(stop: Pick<StopInfo, "name" | "code" | "platformCode">): string {
@@ -40,6 +65,12 @@ const SEVERITY: Record<string, number> = { SEVERE: 0, WARNING: 1, UNKNOWN_SEVERI
 export const bySeverity = (a: AlertInfo, b: AlertInfo): number => (SEVERITY[a.alertSeverityLevel ?? ""] ?? 2) - (SEVERITY[b.alertSeverityLevel ?? ""] ?? 2);
 export const isDuring = (a: AlertInfo, from: number, to: number): boolean => (a.effectiveStartDate ?? 0) * 1000 <= to && (a.effectiveEndDate ?? Infinity) * 1000 >= from;
 
+/** HSL names no line when all of them are meant, as in a strike */
+export const isForAll = (a: NamedAlert): boolean => a.entities.some((e) => e.__typename === "Agency");
+export const FOR_ALL = "all of HSL's traffic";
+/** At most six of them */
+export const listed = (names: string[]): string => `${names.slice(0, 6).join(", ")}${names.length > 6 ? ` and ${names.length - 6} more` : ""}`;
+
 const LANGUAGES: Record<Language, string> = { en: "English", fi: "Finnish", sv: "Swedish" };
 const SWEDISH = /å|(?:^| )(?:och|har|till|med|av|inte|den|ej)(?= |[.,]|$)/i;
 const ENGLISH = /(?:^| )(?:the|and|to|on|will|is|are|not|from|at)(?= |[.,]|$)/i;
@@ -70,6 +101,11 @@ export function alertEnd(a: AlertInfo, now: number): string {
   // Without an end, or with one far away, which stands for "until told otherwise"
   if (!end || end > now + 365 * 86_400_000) return "";
   return `until ${end > now + 7 * 86_400_000 ? dayOf(end) : dayAndClock(end)}`;
+}
+/** "from Thu 24 Dec 2026, 04:00 until Thu 24 Dec 2026, 22:00" */
+export function alertTime(a: AlertInfo, now: number): string {
+  const starts = (a.effectiveStartDate ?? 0) * 1000;
+  return [starts > now ? `from ${dayAndClock(starts)}` : "", alertEnd(a, now)].filter(Boolean).join(" ");
 }
 /** The same text comes once for each line or stop that it's about */
 export function once<T extends AlertInfo>(alerts: T[]): T[][] {
