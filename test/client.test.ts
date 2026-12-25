@@ -104,6 +104,19 @@ test("a pause that one assistant met isn't ended by an answer that another one w
   for (const store of stores) store.close();
 });
 
+test("a second refusal never makes the pause shorter", async () => {
+  const { store } = await parts();
+  const { waiting, send } = byHand();
+  // Two assistants had asked before the first refusal came
+  const [first, second] = [0, 1].map(() => new Digitransit(store, send, { now: () => THEN, gapMs: 0 }).graph(HELLO, {})) as [Promise<unknown>, Promise<unknown>];
+  await until("both questions", () => waiting.length === 2);
+  waiting[0]!(429, "600");
+  await expect(first).rejects.toThrow("before 17:02");
+  waiting[1]!(429);
+  await expect(second).rejects.toThrow("before 17:02");
+  expect(store.refusal()).toEqual({ status: 429, times: 2, until: THEN + 600_000 });
+});
+
 test("nothing changes between what's looked at and what's done because of it, also not by another program", async () => {
   const folder = temporaryFolder();
   const store = openStore(folder);

@@ -127,9 +127,10 @@ export class Digitransit {
       const { status, retryAfter } = answer;
       const isThisKey = this.memory.whole(() => {
         if (this.memory.key() !== key) return false;
-        const times = (this.memory.refusal()?.times ?? 0) + 1;
+        const before = this.memory.refusal();
+        const times = (before?.times ?? 0) + 1;
         const pause = Math.min(LONGEST_PAUSE, Math.max(Number(retryAfter) * 1000 || 0, PAUSE[status]! * 2 ** Math.min(times - 1, 10)));
-        this.memory.setRefusal({ status, times, until: this.now() + pause });
+        this.memory.setRefusal({ status, times, until: Math.max(before?.until ?? 0, this.now() + pause) });
         return true;
       });
       // The refusal was about the key that was sent
