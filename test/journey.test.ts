@@ -202,16 +202,19 @@ test("arrive by: no journey that has left, and it's said when it's too late", as
 test("a walk is called better than any ride only when the planner says so", async () => {
   const { call, fake } = await assistant();
   const time = (clock: string) => ({ scheduledTime: `2026-12-23T${clock}:00+02:00` });
-  const answer = (code: string, start: string, end: string) => {
+  const answer = (code: string | undefined, start: string, end: string, rides: object[] = []) => {
     const legs = [{ mode: "WALK", distance: 6000, transitLeg: false, start: time(start), end: time(end), from: { name: "a" }, to: { name: "b" } }];
     const node = { start: time(start).scheduledTime, end: time(end).scheduledTime, walkDistance: 6000, numberOfTransfers: 0, legs };
-    fake.instead = (h) => (h.name === "HslMcpPlan" ? { status: 200, body: JSON.stringify({ data: { planConnection: { routingErrors: [{ code }], pageInfo: {}, edges: [{ node }] } } }) } : undefined);
+    fake.instead = (h) => (h.name === "HslMcpPlan" ? { status: 200, body: JSON.stringify({ data: { planConnection: { routingErrors: code ? [{ code }] : [], pageInfo: {}, edges: [{ node }, ...rides] } } }) } : undefined);
   };
   const plan = async (more = {}) => (await call("hsl_plan_journey", { from: "Kamppi", to: "Aalto University", ...more })).text;
   answer("WALKING_BETTER_THAN_TRANSIT", "16:53", "18:13");
   expect(await plan()).toContain("On foot all the way, which is better than any ride: 6.0 km, 80 min.");
   answer("NO_TRANSIT_CONNECTION", "16:53", "18:13");
   expect(await plan()).toContain("On foot all the way: 6.0 km, 80 min. No ride was found for this time.");
+  const metro = { start: time("16:40").scheduledTime, end: time("16:50").scheduledTime, numberOfTransfers: 0, legs: [{ mode: "SUBWAY", transitLeg: true, start: time("16:40"), end: time("16:50"), from: {}, to: {} }] };
+  answer(undefined, "16:55", "17:00", [{ node: metro }]);
+  expect(await plan({ arrive_by: "17:00" })).toContain("On foot all the way: 6.0 km, 5 min. The rides that arrive in time have left.");
   // Too late on foot as well
   answer("NO_TRANSIT_CONNECTION", "16:40", "18:00");
   expect(await plan({ arrive_by: "18:00" })).toContain("too late to be there by 18:00: the last journey that arrives in time began at 16:40.");
