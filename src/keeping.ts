@@ -33,9 +33,6 @@ export interface Keeper {
 }
 
 export class Keeping implements Keeper {
-  /** How many times everything was deleted */
-  private deletions = 0;
-
   constructor(
     private store: Store,
     private places: Places,
@@ -50,7 +47,7 @@ export class Keeping implements Keeper {
   async tryKey(typed: string): Promise<KeyAnswer> {
     const key = typed.replace(/\s/g, "");
     if (!/^[\w-]{16,128}$/.test(key)) return "wrong";
-    const { deletions } = this;
+    const deletions = this.store.deletions();
     let refused: number | undefined;
     const client = new Digitransit({ key: () => key, refusal: () => undefined, setRefusal: (to) => (refused = to?.status) }, this.send);
     try {
@@ -61,9 +58,7 @@ export class Keeping implements Keeper {
       return refused === 401 ? "wrong" : "later";
     }
     // The answers can take a while, and everything may have been deleted meanwhile
-    if (this.deletions !== deletions) return "later";
-    this.store.setKey(key);
-    return "works";
+    return this.store.setKey(key, deletions) ? "works" : "later";
   }
 
   async list(): Promise<Listed[]> {
@@ -89,7 +84,6 @@ export class Keeping implements Keeper {
     if (this.store.places().some((p) => p.n === n && nameKey(p.name) === nameKey(name))) this.store.removePlace(n);
   }
   async forgetAll(): Promise<void> {
-    this.deletions++;
     this.store.forgetAll();
   }
 }

@@ -44,11 +44,13 @@ export class Store implements Memory {
     const sealed = this.kept("key");
     return sealed === undefined ? undefined : this.open(sealed);
   }
-  /** A refusal was for the key that was there before. */
-  setKey(key: string | undefined): void {
-    this.db.whole(() => {
+  /** A refusal was for the key that was there before. `since`: how many deletions there were when its check began. False, and it isn't kept, when there are more by now */
+  setKey(key: string | undefined, since?: number): boolean {
+    return this.db.whole(() => {
+      if (since !== undefined && since !== this.deletions()) return false;
       this.keep("key", key === undefined ? undefined : this.hidden(key));
       this.keep("refusal", undefined);
+      return true;
     });
   }
 
@@ -79,9 +81,15 @@ export class Store implements Memory {
     this.db.run("DELETE FROM places WHERE n = ?", n);
   }
 
+  /** How many times everything was deleted. It's in the file, as another process can do it too */
+  deletions(): number {
+    return Number(this.kept("deletions") ?? 0);
+  }
   forgetAll(): void {
     this.db.whole(() => {
+      const deletions = this.deletions() + 1;
       this.db.run("DELETE FROM kept");
+      this.keep("deletions", String(deletions));
       this.db.run("DELETE FROM places");
     });
     this.db.scrub();

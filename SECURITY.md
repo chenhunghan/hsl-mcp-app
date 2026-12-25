@@ -19,6 +19,7 @@ Where you live and work, and where you go when. And your Digitransit key: whoeve
 | Your Digitransit key | You put in another one, or delete everything |
 | Your places: the name you gave, the address, its location | You delete them |
 | When Digitransit refused, and until when nothing is asked | The next answer |
+| How many times you deleted everything, only the number | It stays |
 
 Journeys and searches aren't kept. The results of place searches stay in memory for up to a day, so that the same one isn't asked twice. Nothing is logged, and there's no telemetry.
 

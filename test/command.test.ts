@@ -92,6 +92,33 @@ describe("the command", () => {
     expect(existsSync(join(pc.folder, "data.sqlite"))).toBe(false);
   });
 
+  test("what reset deleted stays deleted, also when an assistant's page was still checking a key", async () => {
+    const pc = await computer({ key: "" });
+    await call(await pc.assistant(), "hsl_settings", { page: "key" });
+    const page = await pc.page();
+    const kept = () => {
+      const store = openStore(pc.folder);
+      const key = store.key();
+      store.close();
+      return key;
+    };
+    // The first time, and once more: also a deletion after another one is seen
+    for (let n = 0; n < 2; n++) {
+      let answer = () => {};
+      const slow = new Promise<void>((done) => (answer = done));
+      const asked = pc.fake.asked("search").length;
+      pc.fake.instead = async (h) => void (h.path.endsWith("/search") && (await slow));
+      const checking = page.send({ action: "key", key: KEY });
+      await until("the check's second question", () => pc.fake.asked("search").length > asked);
+      expect(await pc.run(["reset"])).toMatchObject({ code: 0 });
+      answer();
+      expect(await checking).not.toContain("Your key works");
+      expect(kept()).toBeUndefined();
+    }
+    expect(await page.send({ action: "key", key: KEY })).toContain("Your key works");
+    expect(kept()).toBe(KEY);
+  });
+
   test("an unknown word explains what there is, and touches nothing", async () => {
     const pc = await computer({ key: "" });
     expect(await pc.run(["setup"])).toMatchObject({ code: 1, stdout: expect.stringContaining("settings  put in your Digitransit key") });
