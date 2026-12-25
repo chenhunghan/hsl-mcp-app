@@ -30,6 +30,10 @@ describe("the Deploy to Cloudflare button", () => {
     expect(wrangler.migrations).toEqual([{ tag: "v1", new_sqlite_classes: ["HslServer"] }]);
   });
 
+  test("sends requests to Digitransit from Finland", () => {
+    expect(wrangler.placement).toEqual({ mode: "targeted", region: "gcp:europe-north1" });
+  });
+
   test("gives an address, and keeps no logs", () => {
     expect(wrangler.workers_dev).toBe(true);
     expect(wrangler.observability).toEqual({ enabled: false, logs: { enabled: false, invocation_logs: false } });

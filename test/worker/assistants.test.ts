@@ -62,7 +62,7 @@ describe("connecting", () => {
     expect(res.status).toBe(200);
     const got = JSON.parse(res.headers.get("X-Got")!) as Record<string, string>;
     for (const name of ["authorization", "cookie"]) expect(got).not.toHaveProperty(name);
-    expect(got).toEqual({ accept: "application/json, text/event-stream", "content-type": "application/json", "content-length": expect.any(String), "last-event-id": "1", "mcp-protocol-version": "2025-11-25", "mcp-method": "tools/list", "mcp-not-yet-known": "1", "x-connected": access_token.split(":")[1] });
+    expect(got).toEqual({ accept: "application/json, text/event-stream", "content-type": "application/json", "last-event-id": "1", "mcp-protocol-version": "2025-11-25", "mcp-method": "tools/list", "mcp-not-yet-known": "1", "x-connected": access_token.split(":")[1] });
   });
 
   test("few apps can register, and errors lead only to addresses that are known", async () => {

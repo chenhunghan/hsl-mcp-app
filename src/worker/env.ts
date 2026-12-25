@@ -16,7 +16,7 @@ export interface Env {
   OAUTH_PROVIDER: OAuthHelpers;
 }
 
-/** Kept, and run, only inside the EU. */
+/** Kept, and run, only inside the EU. Requests to Digitransit leave from the Worker (relay.ts). */
 function inEu(objects: Env["HSL"]): Env["HSL"] {
   try {
     return objects.jurisdiction("eu");
