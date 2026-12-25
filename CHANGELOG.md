@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.3.1](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.3.0...hsl-mcp-app-v0.3.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* a page that's closed while the server starts no longer breaks the next one ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* an address with the town first is no longer said to lack its house number ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* asked about a line, tell of its closed stops too ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* asked about a line, tell of notices for one stop of it ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* just after midnight, a time from a few minutes ago is now, not a day or a week later ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* say on the page when an address has no house number, before it's saved ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* tell every time that a notice is for, not only the first ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+* with a stop's departures, tell what's wrong with a line at that stop ([3f23d5b](https://github.com/chenhunghan/hsl-mcp-app/commit/3f23d5bf258db729a8527b7e62c9e357b697d8a0))
+
 ## [0.3.0](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.2.0...hsl-mcp-app-v0.3.0) (2026-12-25)
 
 
