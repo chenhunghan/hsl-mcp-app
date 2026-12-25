@@ -48,6 +48,10 @@ Seen on the real one on 23 December 2026 ([what the probe printed](test/emulator
 - Notices for all of HSL's traffic come with every ride. We say them once.
 - A wrong key gets a 401.
 
+Read in the code that HSL publishes, on 25 December 2026, and not seen yet:
+
+- A notice for everything, such as a strike, names the agency and mostly no line. One for the metro names its lines, never the metro. A stop's own notices hold neither, so `departures.ts` asks for all of them.
+
 Still a guess, until the probe has asked: the places in `hubs.ts` other than those two, "leave now" compared with the page, and what a 403 or 429 looks like.
 
 After a new run of the probe, keep what it printed in `test/emulator` (it holds no key), correct the imitation until it answers the same, and only then the program.

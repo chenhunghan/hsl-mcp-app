@@ -67,7 +67,7 @@ export const isDuring = (a: AlertInfo, from: number, to: number): boolean => (a.
 
 /** HSL names no line when all of them are meant, as in a strike */
 export const isForAll = (a: NamedAlert): boolean => a.entities.some((e) => e.__typename === "Agency");
-export const FOR_ALL = "all of HSL's traffic";
+export const FOR_ALL = "all traffic";
 /** At most six of them */
 export const listed = (names: string[]): string => `${names.slice(0, 6).join(", ")}${names.length > 6 ? ` and ${names.length - 6} more` : ""}`;
 
@@ -107,12 +107,12 @@ export function alertTime(a: AlertInfo, now: number): string {
   const starts = (a.effectiveStartDate ?? 0) * 1000;
   return [starts > now ? `from ${dayAndClock(starts)}` : "", alertEnd(a, now)].filter(Boolean).join(" ");
 }
+export const textOf = (a: AlertInfo): string => `${a.fiTitle} ${a.fiText}`;
 /** The same text comes once for each line or stop that it's about */
 export function once<T extends AlertInfo>(alerts: T[]): T[][] {
   const groups = new Map<string, T[]>();
   for (const a of alerts) {
-    const key = `${a.fiTitle} ${a.fiText}`;
-    groups.set(key, [...(groups.get(key) ?? []), a]);
+    groups.set(textOf(a), [...(groups.get(textOf(a)) ?? []), a]);
   }
   return [...groups.values()];
 }
