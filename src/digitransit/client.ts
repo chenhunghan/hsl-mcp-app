@@ -3,7 +3,7 @@ import { z } from "zod";
 import packageJson from "../../package.json" with { type: "json" };
 import { Tell, Unexpected } from "../tell.js";
 import { clock } from "../time.js";
-import { type Answer, NoAnswer, type Send } from "./send.js";
+import { type Answer, NoAnswer, PAUSE, type Send } from "./send.js";
 
 export const ROUTING = "https://api.digitransit.fi/routing/v2/hsl/gtfs/v1";
 export const GEOCODING = "https://api.digitransit.fi/geocoding/v1";
@@ -44,8 +44,7 @@ export interface ClientOptions {
 }
 
 const MINUTE = 60_000;
-/** How long nothing is asked after a refusal. Twice as long each time in a row */
-const PAUSE = { 401: 5 * MINUTE, 403: 15 * MINUTE, 429: MINUTE } as Record<number, number>;
+/** The pause after a refusal is twice as long each time in a row */
 const LONGEST_PAUSE = 6 * 60 * MINUTE;
 /** An assistant that goes round in circles must not use up what the key is good for */
 const MOST_IN_AN_HOUR = 600;
@@ -101,8 +100,7 @@ export class Digitransit {
     if (!key) throw new NoKey();
     this.stopIfRefused();
     const began = Date.now();
-    this.asked = this.asked.filter((at) => at > began - 60 * MINUTE);
-    if (this.asked.length >= MOST_IN_AN_HOUR) throw new Tell("This server has asked Digitransit very often in the last hour, so it takes a break. Try again later.");
+    if (this.askedEnough()) throw new Tell("This server has asked Digitransit very often in the last hour, so it takes a break. Try again later.");
     const wait = (this.asked.at(-1) ?? 0) + this.gapMs - began;
     if (wait > 0) await new Promise((done) => setTimeout(done, wait));
     const start = Date.now();
@@ -117,7 +115,7 @@ export class Digitransit {
         ...(language && { "Accept-Language": language }),
         ...(body !== undefined && { "Content-Type": "application/json" }),
       };
-      answer = await this.send(method, url, headers, body);
+      answer = await this.send(method, url, headers, body, this.again);
     } catch (err) {
       if (err instanceof NoAnswer) throw new Tell("Digitransit, which knows HSL's timetables, didn't answer. Try again in a moment. Don't answer from memory instead.");
       throw err;
@@ -148,6 +146,18 @@ export class Digitransit {
       throw new Unexpected("not JSON");
     }
   }
+
+  private askedEnough(): boolean {
+    const now = Date.now();
+    this.asked = this.asked.filter((at) => at > now - 60 * MINUTE);
+    return this.asked.length >= MOST_IN_AN_HOUR;
+  }
+
+  private again = (): boolean => {
+    if (this.askedEnough()) return false;
+    this.asked.push(Date.now());
+    return true;
+  };
 
   private stopIfRefused(): void {
     const refusal = this.memory.refusal();

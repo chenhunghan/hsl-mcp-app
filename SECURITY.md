@@ -31,7 +31,7 @@ Journeys and searches aren't kept. The results of place searches stay in memory 
 
 ## Asking Digitransit
 
-Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour; on your own computer, each assistant that uses it counts by itself. On Cloudflare the count starts anew when the server has been idle or was updated. After a refusal none of them asks for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer.
+Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour; on your own computer, each assistant that uses it counts by itself. On Cloudflare the count starts anew when the server has been idle or was updated. After a refusal none of them asks for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer, but a refusal is one as soon as it begins.
 
 It only reads. There's nothing here that could change something at HSL or Digitransit.
 
@@ -56,7 +56,7 @@ Everything is in `~/.hsl-mcp-app` (another folder with `HSL_MCP_APP_DIR`), mode 
 
 **What Digitransit sees.** Requests come from Cloudflare's addresses, in Finland as far as Cloudflare keeps to it. Cloudflare adds a header, `CF-Worker`, with the domain your server is on, such as `<you>.workers.dev`.
 
-**Requests that are sent again.** Cloudflare's `fetch()` can send a request a second time by itself when a connection breaks off, and one that was on its way when Cloudflare ended that part of your server is sent once more. Reading something twice does no harm.
+**Requests that are sent again.** Cloudflare's `fetch()` can send a request a second time by itself when a connection breaks off, and one that was on its way when Cloudflare ended that part of your server is sent once more. That one counts again, and it's never sent again after a refusal. An assistant or a browser that hangs up doesn't make the server ask twice. Reading something twice does no harm.
 
 **Updates.** With the update workflow, your server takes each new release of this repository. Whoever controls the repository can change what your server does.
 

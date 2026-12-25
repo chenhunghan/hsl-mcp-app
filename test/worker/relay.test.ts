@@ -1,10 +1,14 @@
 /** Requests to Digitransit leave from the Worker's `fetch` handler, which is in Finland, and not from the object. */
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { z } from "zod";
+import { Digitransit } from "../../src/digitransit/client.js";
 import { ANSWER_MS, type Answer, NoAnswer } from "../../src/digitransit/send.js";
 import { type Relay, relayed, through, throughStream } from "../../src/worker/relay.js";
-import { KEY } from "../emulator/digitransit.js";
+import { type Heard, KEY } from "../emulator/digitransit.js";
 import { call } from "../support/computer.js";
 import { server } from "../support/server.js";
+import { until } from "../support/setup.js";
 
 vi.mock("cloudflare:workers", () => ({ waitUntil: () => undefined }));
 afterEach(() => {
@@ -13,7 +17,16 @@ afterEach(() => {
 });
 
 const URL_ = new URL("https://api.digitransit.fi/geocoding/v1/search?text=Kamppi");
+const ask = () => relayed("GET", URL_, {}, undefined, () => true);
 const answered = (body: string): Answer => ({ status: 200, retryAfter: undefined, body });
+/** Holds back what fits until `go` */
+function held(at: Awaited<ReturnType<typeof server>>, fits: (h: Heard) => boolean) {
+  let go = () => {};
+  let holds = false;
+  const wait = new Promise<undefined>((resolve) => (go = () => resolve(undefined)));
+  at.fake.instead = (h) => (fits(h) ? ((holds = true), wait) : undefined);
+  return { go: () => go(), holds: () => holds };
+}
 const ways = (at: Awaited<ReturnType<typeof server>>) => at.fake.heard.map((h) => h.headers["x-way"]);
 
 describe("on the built server", () => {
@@ -27,6 +40,47 @@ describe("on the built server", () => {
     expect(await call(client, "hsl_plan_journey", { from: "Kamppi", to: "Aalto University", leave_at: "tomorrow 08:30" })).toContain("M2 ");
     expect(before).toBeGreaterThan(2);
     expect(at.fake.heard.length).toBeGreaterThan(before + 1);
+    expect(new Set(ways(at))).toEqual(new Set(["handler"]));
+  });
+
+  test.each(["auto", "legacy"] as const)("an assistant that hangs up doesn't make Digitransit asked for the same twice (%s)", async (mode) => {
+    const at = await server({ lasts: Infinity });
+    await at.putInKey();
+    const { access_token } = await at.connect();
+    const question = { name: "hsl_plan_journey", arguments: { from: "Kamppi", to: "Aalto University", leave_at: "tomorrow 08:30" } };
+    const { go, holds } = held(at, (h) => h.name === "HslMcpPlan");
+    const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode } });
+    let gone: Promise<void> | undefined;
+    const send: typeof fetch = async (url, init) => {
+      if (!String(init?.body).includes('"tools/call"')) return fetch(url, init);
+      gone = at.hangUp("/mcp", init!, holds);
+      return new Promise(() => undefined);
+    };
+    await client.connect(new StreamableHTTPClientTransport(new URL("/mcp", at.origin), { requestInit: { headers: { Authorization: `Bearer ${access_token}` } }, fetch: send }));
+    void client.callTool(question).catch(() => undefined);
+    await until("the question to be sent", () => gone !== undefined);
+    await gone;
+    // Behind the first in the queue
+    const second = call(await at.assistant(access_token), question.name, question.arguments);
+    go();
+    expect(await second).toContain("M2 ");
+    expect(at.fake.asked("HslMcpPlan")).toHaveLength(2);
+    expect(new Set(ways(at))).toEqual(new Set(["handler"]));
+  });
+
+  test.each([
+    ["a key", { action: "key", key: KEY }],
+    ["a place", { action: "look", name: "Home", address: "Mannerheimintie 10, Helsinki" }],
+  ])("nor does a browser that leaves while %s is looked up", async (_, form: Record<string, string>) => {
+    const at = await server({ lasts: Infinity });
+    await at.putInKey();
+    const before = at.fake.heard.length;
+    const { go, holds } = held(at, () => true);
+    const headers = { Origin: at.origin, "Content-Type": "application/x-www-form-urlencoded", Cookie: [...at.cookies].map(([k, v]) => `${k}=${v}`).join("; ") };
+    await at.hangUp("/settings", { headers, body: new URLSearchParams(form).toString() }, holds);
+    expect(at.fake.heard).toHaveLength(before + 1);
+    go();
+    await at.send("/settings", { action: "look", name: "Work", address: "Aalto University" });
     expect(new Set(ways(at))).toEqual(new Set(["handler"]));
   });
 
@@ -51,6 +105,23 @@ describe("on the built server", () => {
     expect(at.fake.heard.map((h) => h.headers["digitransit-subscription-key"])).toEqual([KEY, KEY]);
   });
 
+  test("a request that was with a lost handler is sent once more", async () => {
+    const at = await server({ lasts: Infinity, waits: 1500 });
+    await at.putInKey();
+    at.fake.instead = (h) => (h.name === "HslMcpAlerts" && h.headers["x-way"] ? "never" : undefined);
+    expect(await call(await at.assistant(), "hsl_disruptions", {})).toContain("tells of no disruptions");
+    expect(at.fake.asked("HslMcpAlerts").map((h) => h.headers["x-way"])).toEqual(["handler", undefined]);
+  });
+
+  test.each([401, 403, 429])("but not after a %i whose page was lost with it", async (status) => {
+    const at = await server({ lasts: Infinity, waits: 1500 });
+    await at.putInKey();
+    const client = await at.assistant();
+    at.fake.instead = () => ({ status, stops: true });
+    for (let i = 0; i < 2; i++) expect(await call(client, "hsl_disruptions", {})).toContain("Nothing more is asked before");
+    expect(at.fake.asked("HslMcpAlerts")).toHaveLength(1);
+  });
+
   test("the version before can still ask while an update is under way", async () => {
     const at = await server();
     await at.putInKey();
@@ -73,7 +144,7 @@ describe("the relay", () => {
   test("is each caller's own, also when one waits for its turn", async () => {
     let last: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(run: () => Promise<T>) => (last = last.then(run)) as Promise<T>;
-    const by = (name: string) => through(async () => answered(name), () => inTurn(async () => (await relayed("GET", URL_, {})).body));
+    const by = (name: string) => through(async () => answered(name), () => inTurn(async () => (await ask()).body));
     expect(await Promise.all([by("one"), by("two")])).toEqual(["one", "two"]);
   });
 
@@ -85,7 +156,7 @@ describe("the relay", () => {
       const { readable, writable } = new TransformStream();
       void (async () => {
         await held;
-        const { body } = await relayed("GET", URL_, {});
+        const { body } = await ask();
         const writer = writable.getWriter();
         await writer.write(new TextEncoder().encode(body));
         await writer.close();
@@ -104,11 +175,35 @@ describe("the relay", () => {
     expect(other.letGo).toHaveBeenCalledTimes(2);
   });
 
+  test("what's sent once more counts, and the limit holds for it too", async () => {
+    const direct = vi.fn(async () => Response.json({ features: [] }));
+    vi.stubGlobal("fetch", direct);
+    const client = new Digitransit({ key: () => KEY, refusal: () => undefined, setRefusal: () => undefined, whole: (work) => work() }, relayed, { gapMs: 0 });
+    const ask = (relay: Relay) => through(relay, () => client.geocode("search", {}, z.object({ features: z.array(z.unknown()) })));
+    const lost = () => ask(() => Promise.reject(new Error("The handler is gone")));
+    await lost();
+    // Of 600 in an hour, two are gone by now
+    for (let i = 0; i < 597; i++) await ask(async () => answered('{"features":[]}'));
+    await expect(lost()).rejects.toThrow("Digitransit, which knows HSL's timetables, didn't answer.");
+    await expect(lost()).rejects.toThrow("very often in the last hour");
+    expect(direct).toHaveBeenCalledOnce();
+  });
+
   test("no answer from Digitransit is that, and no reason to ask again", async () => {
     const direct = vi.fn();
     vi.stubGlobal("fetch", direct);
-    await expect(through(async () => undefined, () => relayed("GET", URL_, {}))).rejects.toBeInstanceOf(NoAnswer);
+    await expect(through(async () => undefined, () => ask())).rejects.toBeInstanceOf(NoAnswer);
     expect(direct).not.toHaveBeenCalled();
+  });
+
+  test("a handler that's gone isn't asked again, or every request after it would count twice", async () => {
+    vi.stubGlobal("fetch", async () => new Response("from the object"));
+    const gone = vi.fn(() => Promise.reject(new Error("The handler is gone")));
+    await through(gone, async () => {
+      await ask();
+      await ask();
+    });
+    expect(gone).toHaveBeenCalledOnce();
   });
 
   test("a handler that's lost without a word keeps nobody waiting, and isn't asked again", async () => {
@@ -116,9 +211,9 @@ describe("the relay", () => {
     vi.stubGlobal("fetch", async () => new Response("from the object"));
     const lost = vi.fn(() => new Promise<never>(() => undefined));
     const said = through(lost, async () => {
-      const first = await relayed("GET", URL_, {}).catch((err: unknown) => err);
+      const first = await ask().catch((err: unknown) => err);
       expect(first).toBeInstanceOf(NoAnswer);
-      return (await relayed("GET", URL_, {})).body;
+      return (await ask()).body;
     });
     await vi.advanceTimersByTimeAsync(2 * ANSWER_MS);
     expect(await said).toBe("from the object");
