@@ -26,9 +26,20 @@ test("words that assistants use, from the server's own clock", () => {
   expect(read("16:50")).toEqual(["Wed 23 Dec 2026, 16:52"]);
   expect(read("tomorrow at 8.15")).toEqual(["Thu 24 Dec 2026, 08:15"]);
   expect(read("Friday 08:15")).toEqual(["Fri 25 Dec 2026, 08:15"]);
-  expect(read("wednesday 08:15")).toEqual(["Wed 30 Dec 2026, 08:15"]);
+  expect(read("wednesday 08:15")).toEqual(["Wed 30 Dec 2026, 08:15", "08:15 has passed today, so Wed 30 Dec 2026 was taken."]);
   expect(read("2026-12-24T08:15:00")).toEqual(["Thu 24 Dec 2026, 08:15"]);
   expect(read("2026-12-24T08:15+02:00")).toEqual(["Thu 24 Dec 2026, 08:15"]);
+});
+
+test("a time that has just passed is now for someone who's leaving, however the day is said", () => {
+  for (const said of ["16:50", "today 16:45", "tonight 16:50", "wednesday 16:50", "2026-12-23 16:50"]) expect(read(said), said).toEqual(["Wed 23 Dec 2026, 16:52"]);
+  // Nobody arrives in the past. Another day is never taken without a word
+  expect(read("wednesday 16:50", THEN, "arrive")).toEqual(["Wed 30 Dec 2026, 16:50", "16:50 has passed today, so Wed 30 Dec 2026 was taken."]);
+  const late = helsinki("2026-12-23T22:15");
+  expect(read("tonight 22:00", late)).toEqual(["Thu 24 Dec 2026, 22:00", "22:00 has passed today, so Thu 24 Dec 2026 was taken."]);
+  // The night goes on after midnight
+  expect(read("tonight 01:10", late)).toEqual(["Thu 24 Dec 2026, 01:10"]);
+  expect(read("tonight 01:10", helsinki("2026-12-24T02:00"))).toEqual(["Fri 25 Dec 2026, 01:10", expect.stringContaining("has passed today")]);
 });
 
 test("a time that isn't clear is refused with what the time is now, never guessed", () => {
@@ -50,6 +61,8 @@ test("summer time: the day of the trip decides, not today", () => {
   expect(when).toBe("Sun 31 Oct 2027, 03:30 summer time");
   expect(note).toContain("comes twice");
   expect(clock(Date.parse("2027-10-31T03:30:00+02:00"))).toBe("03:30 winter time");
+  // Asked between the two: the one that's still ahead
+  for (const said of ["03:50", "today 03:50", "2027-10-31T03:50+02:00"]) expect(read(said, Date.parse("2027-10-31T03:40:00+02:00")), said).toEqual(["Sun 31 Oct 2027, 03:50 winter time", expect.stringContaining("The second one was used")]);
 });
 
 test("after midnight, tomorrow may mean the morning that's coming", () => {

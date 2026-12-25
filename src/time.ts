@@ -3,6 +3,8 @@ import { Tell } from "./tell.js";
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
+/** Said for a time that passed this long ago or less, "leave" means now */
+const JUST = 10 * MINUTE;
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const FORMAT = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Helsinki", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -85,15 +87,20 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
       const at = date + clockMs - 120 * MINUTE;
       return { at, note: `${hours}:${minutes} doesn't exist on ${dayOf(at)}: clocks go forward. ${clock(at)} was used.` };
     }
-    return { at: first, ...(second !== undefined && { note: `${hours}:${minutes} comes twice on ${dayOf(first)}: clocks go back. The first one was used.` }) };
+    const isSecond = second !== undefined && first < now - JUST;
+    return { at: isSecond ? second : first, ...(second !== undefined && { note: `${hours}:${minutes} comes twice on ${dayOf(first)}: clocks go back. The ${isSecond ? "second" : "first"} one was used.` }) };
   };
+  const isJustPast = (at: number) => what === "leave" && at < now && at >= now - JUST;
 
+  const moved = (at: number) => `${hours}:${minutes} has passed today, so ${dayOf(at)} was taken.`;
   let found: { at: number; note?: string };
   if (day === undefined || day === "tonight") {
     found = on(today);
-    // Just past, for someone who's leaving: that's now
-    if (found.at < now && what === "leave" && found.at > now - 10 * MINUTE) return { at: now, notes: [] };
-    if (found.at < now) found = on(today + DAY);
+    if (found.at < now && !isJustPast(found.at)) {
+      found = on(today + DAY);
+      // Without a day it's simply the next one. After the evening, 01:10 is still the same night
+      if (day && found.at > now + DAY / 2) notes.push(moved(found.at));
+    }
   } else if (day === "today") {
     found = on(today);
   } else if (day === "tomorrow") {
@@ -108,14 +115,18 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
     const wanted = WEEKDAYS.findIndex((d) => day.startsWith(d.toLowerCase()));
     const ahead = (wanted - new Date(today).getUTCDay() + 7) % 7;
     found = on(today + ahead * DAY);
-    if (ahead === 0 && found.at < now) found = on(today + 7 * DAY);
+    if (ahead === 0 && found.at < now && !isJustPast(found.at)) {
+      found = on(today + 7 * DAY);
+      notes.push(moved(found.at));
+    }
   }
   if (zone !== undefined) {
     // "…Z" is mostly local time that was marked wrong. Taking either meaning would be a guess
     const given = zone === "z" ? 0 : (zone.startsWith("-") ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2)));
     if (given !== offset(found.at)) throw new Tell(`"${text.slice(0, 40)}" has another time zone than Helsinki. Give the time as clocks in Helsinki show it, without Z or an offset. ${nowIs(now)}`);
   }
-  if (found.at < now - 10 * MINUTE) throw new Tell(`${dayAndClock(found.at)} has passed. ${nowIs(now)} Give a time that's still ahead.`);
+  if (isJustPast(found.at)) return { at: now, notes: [] };
+  if (found.at < now - JUST) throw new Tell(`${dayAndClock(found.at)} has passed. ${nowIs(now)} Give a time that's still ahead.`);
   if (found.note) notes.push(found.note);
   return { at: found.at, notes };
 }
