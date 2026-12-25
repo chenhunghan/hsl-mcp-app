@@ -48,7 +48,7 @@ export async function probe(key: string, send: Send, out: (line: string) => void
   const began = Date.now();
   let [requests, differs, left] = [0, 0, 0];
   let refusal = undefined as Refusal | undefined;
-  const memory = (key: string): Memory => ({ key: () => key, refusal: () => refusal, setRefusal: (to) => (refusal = to) });
+  const memory = (key: string): Memory => ({ key: () => key, refusal: () => refusal, setRefusal: (to) => (refusal = to), whole: (work) => work() });
   const heard = ({ what, status, ms, body }: Heard) => {
     requests++;
     const odd = status !== 200 || (what.startsWith("Hsl") && /"errors"\s*:\s*\[\s*\{/.test(body.slice(0, 2000) + body.slice(-2000)));
@@ -241,7 +241,7 @@ export async function probe(key: string, send: Send, out: (line: string) => void
     const wrong = "0".repeat(32);
     for (const ask of [(c: Digitransit) => c.graph(HELLO, {}), (c: Digitransit) => searchStops(c, "Kamppi", "en")]) {
       const other: { refusal: Refusal | undefined } = { refusal: undefined };
-      const wrongKey = new Digitransit({ key: () => wrong, refusal: () => other.refusal, setRefusal: (to) => (other.refusal = to) }, send, { now, gapMs, heard });
+      const wrongKey = new Digitransit({ key: () => wrong, refusal: () => other.refusal, setRefusal: (to) => (other.refusal = to), whole: (work) => work() }, send, { now, gapMs, heard });
       await ask(wrongKey).catch(() => undefined);
       isTrue(other.refusal?.status === 401, "a wrong key is answered with 401");
     }

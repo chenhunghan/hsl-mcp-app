@@ -29,6 +29,9 @@ export class Store implements Memory {
     db.run("CREATE TABLE IF NOT EXISTS places (n INTEGER PRIMARY KEY, place TEXT NOT NULL)");
   }
 
+  whole<T>(work: () => T): T {
+    return this.db.whole(work);
+  }
   private hidden = (text: string): string => (this.box ? this.box.seal(text) : text);
   private open = (text: string): string | undefined => (this.box ? this.box.open(text) : text);
 

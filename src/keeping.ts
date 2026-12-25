@@ -49,7 +49,7 @@ export class Keeping implements Keeper {
     if (!/^[\w-]{16,128}$/.test(key)) return "wrong";
     const deletions = this.store.deletions();
     let refused: number | undefined;
-    const client = new Digitransit({ key: () => key, refusal: () => undefined, setRefusal: (to) => (refused = to?.status) }, this.send);
+    const client = new Digitransit({ key: () => key, refusal: () => undefined, setRefusal: (to) => (refused = to?.status), whole: (work) => work() }, this.send);
     try {
       await client.graph(HELLO, {});
       await searchStops(client, "Kamppi", "fi");
@@ -81,7 +81,9 @@ export class Keeping implements Keeper {
     return this.store.addPlace(place);
   }
   async remove(n: number, name: string): Promise<void> {
-    if (this.store.places().some((p) => p.n === n && nameKey(p.name) === nameKey(name))) this.store.removePlace(n);
+    this.store.whole(() => {
+      if (this.store.places().some((p) => p.n === n && nameKey(p.name) === nameKey(name))) this.store.removePlace(n);
+    });
   }
   async forgetAll(): Promise<void> {
     this.store.forgetAll();

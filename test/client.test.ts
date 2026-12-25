@@ -6,10 +6,12 @@ import { Digitransit } from "../src/digitransit/client.js";
 import { send } from "../src/digitransit/http.js";
 import { HELLO } from "../src/digitransit/queries.js";
 import { MOST_BYTES, type Send } from "../src/digitransit/send.js";
-import { openStore } from "../src/files.js";
+import { FILE, openStore } from "../src/files.js";
+import { Keeping } from "../src/keeping.js";
+import { Places } from "../src/places.js";
 import { MOST_PLACES, Store } from "../src/store.js";
 import { KEY } from "./emulator/digitransit.js";
-import { assistant, onDisk, parts, temporaryFolder, THEN, until } from "./support/setup.js";
+import { assistant, later, onDisk, parts, temporaryFolder, THEN, until } from "./support/setup.js";
 
 const plan = { from: "Kamppi", to: "Aalto University" };
 
@@ -100,6 +102,70 @@ test("a pause that one assistant met isn't ended by an answer that another one w
   await next;
   expect(stores[1]!.refusal()).toBeUndefined();
   for (const store of stores) store.close();
+});
+
+test("nothing changes between what's looked at and what's done because of it, also not by another program", async () => {
+  const folder = temporaryFolder();
+  const store = openStore(folder);
+  const other = new (process.getBuiltinModule("node:sqlite").DatabaseSync)(join(folder, FILE));
+  later(() => [other, store].forEach((db) => db.close()));
+  /** The other program does it right after this one has looked, or else as soon as it's let in */
+  const interrupt = (look: "key" | "refusal" | "places", change: string) => {
+    let isDone = false;
+    const attempt = () => {
+      if (isDone) return;
+      try {
+        other.exec(`BEGIN IMMEDIATE; ${change}; COMMIT`);
+        isDone = true;
+      } catch (err) {
+        expect(String(err)).toContain("locked");
+      }
+    };
+    const real: () => unknown = Store.prototype[look];
+    store[look] = (() => {
+      const seen = real.call(store);
+      attempt();
+      return seen;
+    }) as never;
+    return () => {
+      delete (store as Partial<Store>)[look];
+      attempt();
+      expect(isDone).toBe(true);
+    };
+  };
+  const { waiting, send } = byHand();
+  const time = { now: THEN };
+  const client = new Digitransit(store, send, { now: () => time.now, gapMs: 0 });
+
+  // A new key, just when the old one is refused
+  store.setKey(KEY);
+  const old = client.graph(HELLO, {});
+  await until("the question", () => waiting.length === 1);
+  let end = interrupt("key", `UPDATE kept SET value = '${"n".repeat(32)}' WHERE what = 'key'; DELETE FROM kept WHERE what = 'refusal'`);
+  waiting[0]!(401);
+  await expect(old).rejects.toThrow();
+  end();
+  expect([store.key(), store.refusal()]).toEqual(["n".repeat(32), undefined]);
+
+  // A pause, just when one that's over is cleared
+  store.setRefusal({ status: 429, times: 1, until: THEN - 1 });
+  const next = client.graph(HELLO, {});
+  await until("the next question", () => waiting.length === 2);
+  const pause = { status: 429, times: 2, until: THEN + 120_000 };
+  end = interrupt("refusal", `INSERT OR REPLACE INTO kept VALUES ('refusal', '${JSON.stringify(pause)}')`);
+  waiting[1]!(200);
+  await next;
+  end();
+  expect(store.refusal()).toEqual(pause);
+
+  // Another place with the same number, just when the one before is deleted
+  const place = { address: "Mannerheimintie 10, Helsinki", lat: 60.17, lon: 24.94 };
+  store.addPlace({ ...place, name: "Home" });
+  const { n } = store.places()[0]!;
+  end = interrupt("places", `DELETE FROM places; INSERT INTO places VALUES (${n}, '${JSON.stringify({ ...place, name: "Mum" })}')`);
+  await new Keeping(store, new Places(client, store), send).remove(n, "Home");
+  end();
+  expect(store.places().map((p) => p.name)).toEqual(["Mum"]);
 });
 
 test("no more than 600 questions in an hour", async () => {
