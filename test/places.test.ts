@@ -18,6 +18,15 @@ async function finder() {
   return { ...all, find, refusal };
 }
 
+/** What the place search gives, in place of the imitation's own. Shops and houses here are made up */
+type Made = { label: string; name?: string; layer?: string; postcode?: string; at: [lat: number, lon: number] };
+async function finderOf(hits: Made[]) {
+  const all = await finder();
+  const feature = ({ label, name = label.split(",")[0]!, layer = "venue", postcode, at }: Made) => ({ geometry: { coordinates: [at[1], at[0]] }, properties: { id: `x:${label}`, layer, name, label, localadmin: label.split(", ").at(-1), postalcode: postcode } });
+  all.fake.instead = (h) => (h.path.endsWith("/search") ? { status: 200, body: JSON.stringify({ features: h.query.get("layers")!.includes("stop") ? [] : hits.map(feature) }) } : undefined);
+  return all;
+}
+
 test("a station is found by any of its names", async () => {
   const { find } = await finder();
   // Station, stops and other things have the name, and all are at one place
@@ -99,6 +108,26 @@ test("several with one name: the person chooses, and the choice can be given bac
   expect(await places.find(refOf(unclear.choices[1]!), "en")).toMatchObject({ place: { label: "Asematie 1, Vantaa", lat: 60.2924, lon: 25.0428 } });
   // A whole town is no place to go to
   expect(await find("Helsinki")).toMatchObject({ why: expect.stringContaining("whole town"), choices: ["Päärautatieasema, Helsinki (Helsinki Central Station)"] });
+});
+
+test("two shops in one part of town: the person chooses, and none is called the only one", async () => {
+  const cafes = await finderOf([{ label: "Fazer Café Forum, Helsinki", at: [60.169, 24.9385] }, { label: "Fazer Café Kluuvikatu, Helsinki", at: [60.169, 24.9425] }]);
+  expect(await cafes.find("Fazer")).toEqual({ why: "Several places have it in their name", choices: ["Fazer Café Forum, Helsinki", "Fazer Café Kluuvikatu, Helsinki"] });
+  const kiosks = await finderOf([{ label: "R-kioski, Kaivokatu 1, Helsinki", at: [60.171, 24.941] }, { label: "R-kioski, Simonkatu 9, Helsinki", at: [60.17, 24.936] }]);
+  expect(await kiosks.find("R-kioski")).toEqual({ why: "Several places have this name", choices: ["R-kioski, Kaivokatu 1, Helsinki", "R-kioski, Simonkatu 9, Helsinki"] });
+  // It has the address of one of them only, so they can be one park with two entries: taken, and said
+  const park = await finderOf([{ label: "Linnanmäki, Alppila, Helsinki", at: [60.1882, 24.9402] }, { label: "Linnanmäki, Tivolikuja 1, Helsinki", at: [60.1893, 24.9415] }]);
+  expect(await park.find("Linnanmäki")).toEqual({ is: "Linnanmäki, Alppila, Helsinki", stop: undefined, kind: "venue", notes: ["Another one called that is 142 m from it: Linnanmäki, Tivolikuja 1, Helsinki."] });
+  const both = await finderOf([{ label: "Fazer Café, Kluuvi, Helsinki", at: [60.169, 24.9385] }, { label: "Fazer Café, Kluuvi, Helsinki", at: [60.169, 24.9425] }]);
+  expect(await both.find("Fazer")).toMatchObject({ notes: ['Nothing is called exactly "Fazer". Fazer Café, Kluuvi, Helsinki (place) was taken.', "Another one called that is 222 m from it: Fazer Café, Kluuvi, Helsinki."] });
+});
+
+test("what's in one building is one place, and the others in it are named", async () => {
+  const { find } = await finderOf([{ label: "Keskustakirjasto Oodi, Töölönlahdenkatu 4, Helsinki", at: [60.174, 24.9381] }, { label: "Kahvila Oodi, Töölönlahdenkatu 4, Helsinki", at: [60.1742, 24.9384] }]);
+  expect(await find("Oodi")).toEqual({ is: "Keskustakirjasto Oodi, Töölönlahdenkatu 4, Helsinki", stop: undefined, kind: "venue", notes: ['Nothing is called exactly "Oodi". Keskustakirjasto Oodi, Töölönlahdenkatu 4, Helsinki (place) was taken. Right beside it: Kahvila Oodi.'] });
+  // Two staircases of a long house aren't two addresses
+  const house = await finderOf([{ label: "Koivukuja 3 A, Vantaa", layer: "address", at: [60.32, 24.85] }, { label: "Koivukuja 3 F, Vantaa", layer: "address", at: [60.321, 24.851] }]);
+  expect(await house.find("Koivukuja 3")).toMatchObject({ is: "Koivukuja 3 A, Vantaa" });
 });
 
 test("addresses: that house, and no number that nobody said", async () => {
