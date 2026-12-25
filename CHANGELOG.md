@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.4.0...hsl-mcp-app-v0.4.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* a refusal counts as soon as it begins, also when the rest is lost ([#13](https://github.com/chenhunghan/hsl-mcp-app/issues/13)) ([ad5712b](https://github.com/chenhunghan/hsl-mcp-app/commit/ad5712ba977ebbad002bf588be4bed25cc686b10))
+
 ## [0.4.0](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.3.1...hsl-mcp-app-v0.4.0) (2026-12-25)
 
 
