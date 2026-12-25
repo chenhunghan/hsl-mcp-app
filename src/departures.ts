@@ -36,7 +36,8 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
 
   const wanted = wish.line === undefined ? undefined : lineWanted(wish.line);
   const ask = async (ids: string[]) => {
-    const which = { ids, from: Math.floor(time.at / 1000), count: wanted === undefined ? wish.count : Math.min(wish.count, 5) };
+    // For one line that's how many of each of its variants. With fewer, one that seldom leaves would stand right after a hole
+    const which = { ids, from: Math.floor(time.at / 1000), count: wish.count };
     const boards =
       wanted === undefined
         ? (await client.graph(DEPARTURES, which, language)).stops.map((s) => ({ stop: s, alerts: s.alerts, all: s.stoptimesWithoutPatterns }))

@@ -32,6 +32,17 @@ test("one line: a later variant that the service lists first doesn't come first 
   expect(none.text).toContain("None in the next 24 hours. Does this line stop here?");
 });
 
+test("one line without a hole, also with a variant of it that leaves once a day", async () => {
+  const { call, fake } = await assistant();
+  const board = async (args: object) => times((await call("hsl_departures", { stop: "H0016", ...args })).text).map((l) => l.slice(0, 14));
+  // The variant leaves at 21:40, on its own list
+  expect(await board({ line: "M1" })).toEqual(["16:53", "17:00", "17:08", "17:16", "17:24", "17:32", "17:40", "17:48"].map((t) => `${t} metro M1`));
+  const all = await board({ line: "M1", count: 20 });
+  expect(all).toHaveLength(20);
+  expect(all.filter((l) => l < "17:57")).toEqual((await board({ count: 20 })).filter((l) => l.endsWith("M1") && l < "17:57"));
+  expect(fake.asked("HslMcpDeparturesByLine")).toHaveLength(2);
+});
+
 test("a line is found by the words that the answers and people use for it", async () => {
   const { call } = await assistant();
   const lines = async (line: string, stop = "Kamppi") => [...new Set(times((await call("hsl_departures", { stop, line, count: 3 })).text).map((l) => l.split(" ").slice(1, 3).join(" ")))];

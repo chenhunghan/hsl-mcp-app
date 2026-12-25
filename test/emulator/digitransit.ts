@@ -228,8 +228,8 @@ export class FakeDigitransit {
     return s && { __typename: "Stop", gtfsId: s.id, name: lang === "sv" ? s.sv : s.name, code: null, platformCode: null, zoneId: null, lat: s.lat, lon: s.lon, parentStation: null };
   }
   private stopFor(s: Stop, lang: Lang): Record<string, unknown> {
-    type Which = { startTime: number; numberOfDepartures: number; omitCanceled: boolean };
-    const next = (line: Line, { startTime, numberOfDepartures, omitCanceled }: Which) => this.departures(line, s.id, startTime * 1000, numberOfDepartures, omitCanceled, lang);
+    type Which = { startTime: number; timeRange: number; numberOfDepartures: number; omitCanceled: boolean };
+    const next = (line: Line, { startTime, timeRange, numberOfDepartures, omitCanceled }: Which) => this.departures(line, s.id, startTime * 1000, (startTime + timeRange) * 1000, numberOfDepartures, omitCanceled, lang);
     const lines = LINES.filter((l) => l.stops.slice(0, -1).some(([id]) => id === s.id));
     return {
       gtfsId: s.id,
@@ -252,7 +252,7 @@ export class FakeDigitransit {
     const one = `${line.name} ${isoOf(first).slice(11, 16)}`;
     return { cancelled: this.cancelled.has(one), late: soon ? (this.late[one] ?? this.late[line.name]) : undefined };
   }
-  private departures(line: Line, stop: string, from: number, count: number, omitCanceled: boolean, lang: string) {
+  private departures(line: Line, stop: string, from: number, until: number, count: number, omitCanceled: boolean, lang: string) {
     const minutes = line.stops.find(([id]) => id === stop)![1];
     const found = [];
     // A late one that hasn't come yet still counts
@@ -260,6 +260,7 @@ export class FakeDigitransit {
       const { cancelled, late } = this.live(line, first);
       if ((cancelled && omitCanceled) || first + minutes * MINUTE + Math.max(0, late ?? 0) * 1000 < from) continue;
       const at = first + minutes * MINUTE;
+      if (at > until) break;
       const day = serviceDay(at);
       const seconds = (at - day) / 1000;
       found.push({
