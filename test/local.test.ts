@@ -122,3 +122,12 @@ test("tells the assistant that a page has opened, and keeps one address for the 
   expect(said).toContain("explains how to get the free key and takes it");
   expect(await local.tell("places")).toContain("save and delete places");
 });
+
+test("one street in two towns: each choice says that it's only the middle of it", async () => {
+  const { fake, store, url, origin } = await pages();
+  store.setKey(KEY);
+  const street = (town: string, at: [number, number]) => ({ geometry: { coordinates: at }, properties: { id: `x:${town}`, layer: "street", name: "Koivukuja", label: `Koivukuja, ${town}`, localadmin: town } });
+  fake.instead = (h) => (h.path.endsWith("/search") ? { status: 200, body: JSON.stringify({ features: h.query.get("layers")!.includes("stop") ? [] : [street("Vantaa", [25.04, 60.29]), street("Espoo", [24.65, 60.2])] }) } : undefined);
+  const html = await (await fetch(url, { method: "POST", body: new URLSearchParams({ action: "look", name: "Home", address: "Koivukuja" }), headers: { ...headers("en"), Origin: origin } })).text();
+  expect(html.split("<small>The middle of the street, because the house number is missing.</small>")).toHaveLength(3);
+});

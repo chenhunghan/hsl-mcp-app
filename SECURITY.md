@@ -31,7 +31,7 @@ Journeys and searches aren't kept. The results of place searches stay in memory 
 
 ## Asking Digitransit
 
-Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour; on your own computer, each assistant that uses it counts by itself. After a refusal none of them asks for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer.
+Every request names this program and its version, and nothing about you. One request at a time, about eight a second at most, and 600 an hour; on your own computer, each assistant that uses it counts by itself. On Cloudflare the count starts anew when the server has been idle or was updated. After a refusal none of them asks for a while, twice as long each time in a row: a minute after a 429, 15 minutes after a 403, 5 after a 401, or longer when Digitransit asks for that, but at most 6 hours. An answer that leads to another address isn't followed, because the key would go along. One that breaks off or is too long is no answer.
 
 It only reads. There's nothing here that could change something at HSL or Digitransit.
 

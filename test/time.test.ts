@@ -42,6 +42,25 @@ test("a time that has just passed is now for someone who's leaving, however the 
   expect(read("tonight 01:10", helsinki("2026-12-24T02:00"))).toEqual(["Fri 25 Dec 2026, 01:10", expect.stringContaining("has passed today")]);
 });
 
+test("just after midnight, a time from just before it is now, and it's said what else it could be", () => {
+  const night = helsinki("2026-12-24T00:02");
+  const now = "Thu 24 Dec 2026, 00:02";
+  expect(read("23:58", night)).toEqual([now, '23:58 was a few minutes ago, so now was taken. For the evening that\'s coming, say "today 23:58".']);
+  expect(read("wednesday 23:58", night)).toEqual([now, '23:58 was a few minutes ago, so now was taken. For Wed 30 Dec 2026, say "2026-12-30 23:58".']);
+  expect(read("2026-12-23 23:58", night)).toEqual([now]);
+  // What the notes say to ask for is understood as they say
+  expect(read("today 23:58", night)).toEqual(["Thu 24 Dec 2026, 23:58"]);
+  expect(read("2026-12-30 23:58", night)).toEqual(["Wed 30 Dec 2026, 23:58"]);
+  // It can be the night that's going on or the one that's coming
+  expect(read("tonight 23:58", night)).toEqual(["Thu 24 Dec 2026, 23:58", 'It\'s past midnight already, so "tonight" was taken as Thu 24 Dec 2026. Ask if the person meant now.']);
+  // Longer ago, on another day or to arrive, it's the next one
+  for (const said of ["23:51", "thursday 23:58"]) expect(read(said, night)[0], said).toBe(`Thu 24 Dec 2026, ${said.slice(-5)}`);
+  expect(read("23:58", night, "arrive")).toEqual(["Thu 24 Dec 2026, 23:58"]);
+  expect(read("wednesday 23:58", night, "arrive")).toEqual(["Wed 30 Dec 2026, 23:58"]);
+  // The day that's just over was still in winter time
+  expect(read("23:58+02:00", helsinki("2027-03-28T00:02"))[0]).toBe("Sun 28 Mar 2027, 00:02");
+});
+
 test("a time that isn't clear is refused with what the time is now, never guessed", () => {
   expect(refusal("half past eight")).toMatch(/isn't clear.*It's now Wed 23 Dec 2026, 16:52 in Helsinki\./);
   expect(refusal("25:00")).toContain("isn't clear");

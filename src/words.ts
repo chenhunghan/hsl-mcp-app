@@ -35,10 +35,13 @@ export const isLine = (wanted: LineWanted, { shortName, longName, mode }: Route)
 export const linesInWords = (wanted: LineWanted, said: string): string => ("mode" in wanted ? `the ${MODES[wanted.mode]} lines` : `line ${said}`);
 
 /** "Töölöntori (stop H1309)", "Lentoasema (V0531, platform 1)" */
-export function stopName(stop: Pick<StopInfo, "name" | "code" | "platformCode">): string {
+export function stopName(stop: Pick<StopInfo, "name" | "code"> & Partial<Pick<StopInfo, "platformCode">>): string {
   const signs = [stop.code && (stop.platformCode ? stop.code : `stop ${stop.code}`), stop.platformCode && `platform ${stop.platformCode}`].filter(Boolean);
   return signs.length ? `${stop.name} (${signs.join(", ")})` : stop.name;
 }
+
+/** What a notice names: "bus 18", or "bus 18 at Töölöntori (stop H1309)" when it's about that stop only */
+export const lineNamed = (e: NamedAlert["entities"][number]): string => (e.route && e.stop ? `${lineOf(e.route.mode, e.route)} at ${stopName(e.stop)}` : lineOf(e.mode, e));
 
 /** Whether a time comes from the vehicle itself or from the timetable, which is the difference between "it comes" and "it should come" */
 export function liveness(scheduled: number, estimated: number | undefined): string {

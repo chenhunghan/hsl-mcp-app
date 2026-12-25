@@ -4,7 +4,7 @@ import { type AlertInfo, ALERTS, DEPARTURES, DEPARTURES_BY_LINE, type DepartureI
 import { fold, inWords, type Place, type Places } from "./places.js";
 import { Tell } from "./tell.js";
 import { clockOn, dayAndClock, dayOf, readWhen } from "./time.js";
-import { alertText, alertTime, bySeverity, choicesText, credit, distance, FOR_ALL, header, isDuring, isForAll, isLine, lineOf, linesInWords, lineWanted, listed, liveness, once, stopName, textOf } from "./words.js";
+import { alertText, alertTime, bySeverity, choicesText, credit, distance, FOR_ALL, header, isDuring, isForAll, isLine, lineNamed, lineOf, linesInWords, lineWanted, listed, liveness, once, stopName, textOf } from "./words.js";
 
 export interface DepartureWish {
   stop: string;
@@ -61,6 +61,10 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
     .slice(0, 3);
   const metresTo = new Map(near.map((s) => [s.gtfsId, s.distance]));
   const where = around ? `Stops within ${NEAR} m of ${inWords(place)}` : place.kind !== "stop" ? `Station: ${place.label}` : place.exact && boards[0] ? `Stop: ${stopName(boards[0].stop)}` : `All stops called ${place.label}`;
+  // A line that skips the stop asked about may not be among what's shown
+  const asked = new Set([...ids, ...boards.map((b) => b.stop.gtfsId)]);
+  const isListed = (e: NamedAlert["entities"][number]) =>
+    e.route && e.stop ? asked.has(e.stop.gtfsId) && (!wanted || isLine(wanted, e.route)) : wanted ? isLine(wanted, e) : !!e.shortName && shown.some(({ route }) => route.shortName === e.shortName && route.mode === e.mode);
   const line = (d: Leaving): string =>
     `${clockOn(d.at, time.at)} ${d.line} towards ${d.headsign} from ${stopName(d.stop)}${around && metresTo.has(d.stop.gtfsId) ? `, ${distance(metresTo.get(d.stop.gtfsId)!)} away` : ""} [${d.isCancelled ? "CANCELLED, doesn't come" : liveness(d.scheduled, d.estimated)}]`;
   return [
@@ -70,7 +74,7 @@ export async function departures(client: Digitransit, places: Places, wish: Depa
     `Departures${wanted ? ` of ${linesInWords(wanted, wish.line!)}` : ""} from ${time.at === now ? "now" : dayAndClock(time.at)}${time.at === now ? "" : ` (${dayOf(time.at)} unless another day is given)`}:`,
     ...(shown.length ? shown.map(line) : [`None in the next 24 hours${wanted ? ". Does this line stop here? Check the line with the person" : ""}. Don't make any up.`]),
     ...atStop.map((a) => notice(a, "Disruption at the stop", language, now)),
-    ...(await lineNotices(client, (e) => (wanted ? isLine(wanted, e) : !!e.shortName && shown.some(({ route }) => route.shortName === e.shortName && route.mode === e.mode)), atStop, language, time.at, until, now)),
+    ...(await lineNotices(client, isListed, atStop, language, time.at, until, now)),
     "This says when something leaves, not where the person should change. To get somewhere, use hsl_plan_journey.",
     credit(now),
   ].join("\n");
@@ -112,14 +116,14 @@ function leavingOf(stop: StopInfo, d: DepartureInfo): Leaving | undefined {
 const notice = (a: AlertInfo, about: string, language: Language, now: number): string => `${about}: ${alertText(a, 260, language)}${alertTime(a, now) ? ` (${alertTime(a, now)})` : ""}`;
 
 const MOST_NOTICES = 2;
-/** A stop's own notices tell nothing of a strike or a line that stands still. What only informs about a line is left to hsl_disruptions: most of it is about timetables */
-async function lineNotices(client: Digitransit, isListed: (route: NamedAlert["entities"][number]) => boolean, said: AlertInfo[], language: Language, from: number, until: number, now: number): Promise<string[]> {
+/** A stop's own notices tell nothing of a strike or a line that stands still. What only informs about a line, and not about it at this stop, is left to hsl_disruptions: most of it is about timetables */
+async function lineNotices(client: Digitransit, isListed: (entity: NamedAlert["entities"][number]) => boolean, said: AlertInfo[], language: Language, from: number, until: number, now: number): Promise<string[]> {
   try {
     const { alerts } = await client.graph(ALERTS, {}, language);
-    const about = alerts.filter((a) => isDuring(a, from, until) && !said.some((s) => textOf(s) === textOf(a)) && (isForAll(a) || (a.alertSeverityLevel !== "INFO" && a.entities.some(isListed))));
+    const about = alerts.filter((a) => isDuring(a, from, until) && !said.some((s) => textOf(s) === textOf(a)) && (isForAll(a) || a.entities.some((e) => (a.alertSeverityLevel !== "INFO" || e.stop) && isListed(e))));
     const groups = once(about).toSorted((g, h) => bySeverity(g[0]!, h[0]!) || Number(h.some(isForAll)) - Number(g.some(isForAll)));
     const lines = groups.slice(0, MOST_NOTICES).map((g) => {
-      const which = g.some(isForAll) ? FOR_ALL : listed([...new Set(g.flatMap((a) => a.entities.filter(isListed)).map((e) => lineOf(e.mode, e)))]);
+      const which = g.some(isForAll) ? FOR_ALL : listed([...new Set(g.flatMap((a) => a.entities.filter(isListed)).map(lineNamed))]);
       return notice(g[0]!, `${g[0]!.alertSeverityLevel === "INFO" ? "HSL's notice" : "Disruption"} for ${which}`, language, now);
     });
     return groups.length > MOST_NOTICES ? [...lines, `${groups.length - MOST_NOTICES} more: hsl_disruptions tells them.`] : lines;

@@ -91,12 +91,22 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
     return { at: isSecond ? second : first, ...(second !== undefined && { note: `${hours}:${minutes} comes twice on ${dayOf(first)}: clocks go back. The ${isSecond ? "second" : "first"} one was used.` }) };
   };
   const isJustPast = (at: number) => what === "leave" && at < now && at >= now - JUST;
+  /** Just after midnight, 23:58 was a few minutes ago, on the day before */
+  const lastNight = on(today - DAY);
+  const wasNow = (instead: string) => `${hours}:${minutes} was a few minutes ago, so now was taken. For ${instead} ${hours}:${minutes}".`;
 
   const moved = (at: number) => `${hours}:${minutes} has passed today, so ${dayOf(at)} was taken.`;
   let found: { at: number; note?: string };
   if (day === undefined || day === "tonight") {
     found = on(today);
-    if (found.at < now && !isJustPast(found.at)) {
+    if (isJustPast(lastNight.at)) {
+      // "Tonight" can be either night then
+      if (day) notes.push(`It's past midnight already, so "tonight" was taken as ${dayOf(found.at)}. Ask if the person meant now.`);
+      else {
+        found = lastNight;
+        notes.push(wasNow('the evening that\'s coming, say "today'));
+      }
+    } else if (found.at < now && !isJustPast(found.at)) {
       found = on(today + DAY);
       // Without a day it's simply the next one. After the evening, 01:10 is still the same night
       if (day && found.at > now + DAY / 2) notes.push(moved(found.at));
@@ -115,7 +125,10 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
     const wanted = WEEKDAYS.findIndex((d) => day.startsWith(d.toLowerCase()));
     const ahead = (wanted - new Date(today).getUTCDay() + 7) % 7;
     found = on(today + ahead * DAY);
-    if (ahead === 0 && found.at < now && !isJustPast(found.at)) {
+    if (ahead === 6 && isJustPast(lastNight.at)) {
+      notes.push(wasNow(`${dayOf(found.at)}, say "${dateOf(found.at)}`));
+      found = lastNight;
+    } else if (ahead === 0 && found.at < now && !isJustPast(found.at)) {
       found = on(today + 7 * DAY);
       notes.push(moved(found.at));
     }
@@ -125,7 +138,7 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
     const given = zone === "z" ? 0 : (zone.startsWith("-") ? -1 : 1) * (Number(zone.slice(1, 3)) * 60 + Number(zone.slice(-2)));
     if (given !== offset(found.at)) throw new Tell(`"${text.slice(0, 40)}" has another time zone than Helsinki. Give the time as clocks in Helsinki show it, without Z or an offset. ${nowIs(now)}`);
   }
-  if (isJustPast(found.at)) return { at: now, notes: [] };
+  if (isJustPast(found.at)) return { at: now, notes };
   if (found.at < now - JUST) throw new Tell(`${dayAndClock(found.at)} has passed. ${nowIs(now)} Give a time that's still ahead.`);
   if (found.note) notes.push(found.note);
   return { at: found.at, notes };

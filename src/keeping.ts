@@ -3,7 +3,7 @@ import { Digitransit, type Language, NoKey, Refused } from "./digitransit/client
 import { searchStops } from "./digitransit/geocoding.js";
 import { HELLO } from "./digitransit/queries.js";
 import type { Send } from "./digitransit/send.js";
-import { nameKey, type Places } from "./places.js";
+import { isMiddle, nameKey, type Places } from "./places.js";
 import type { NewPlace, Store } from "./store.js";
 import { NotFound, Outside, Tell } from "./tell.js";
 
@@ -16,7 +16,9 @@ export interface Listed {
   name: string;
   address: string;
 }
-export type Found = { places: NewPlace[] } | { problem: "nothing" | "outside" | "key" | "later" };
+/** `middle`: of a street, because no house number was given */
+export type FoundPlace = NewPlace & { middle: boolean };
+export type Found = { places: FoundPlace[] } | { problem: "nothing" | "outside" | "key" | "later" };
 export type KeyAnswer = "works" | "wrong" | "later";
 
 /** What the pages need. On Cloudflare the object answers, elsewhere this class itself */
@@ -70,7 +72,7 @@ export class Keeping implements Keeper {
     try {
       const found = await this.places.find(address, language);
       const all = "place" in found ? [found.place] : found.choices;
-      return { places: all.map((p) => ({ name, address: p.label, lat: p.lat, lon: p.lon, stop: p.stop })) };
+      return { places: all.map((p) => ({ name, address: p.label, lat: p.lat, lon: p.lon, stop: p.stop, middle: isMiddle(p) })) };
     } catch (err) {
       if (!(err instanceof Tell)) throw err;
       return { problem: err instanceof Outside ? "outside" : err instanceof NotFound ? "nothing" : err instanceof NoKey || (err instanceof Refused && err.refusal.status === 401) ? "key" : "later" };
