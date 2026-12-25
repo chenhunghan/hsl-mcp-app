@@ -31,6 +31,8 @@ export const fold = (text: string): string =>
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
+/** What makes a saved name the same as another. It can be a sign only, such as 🏠 */
+export const nameKey = (name: string): string => fold(name) || name.trim();
 const wordsOf = (text: string): string[] => fold(text).split(" ").filter(Boolean);
 
 /** Words that people have one place for. An assistant may say "home" for a place that's saved as "Koti" */
@@ -40,6 +42,8 @@ const OWN = [
   ["school", "koulu", "kouluun", "koulusta", "skola", "skolan"],
   ["daycare", "kindergarten", "paivakoti", "paivakotiin", "tarha", "dagis", "daghem"],
 ];
+
+const withoutMy = (text: string): string => fold(text).replace(/^(?:my|the) /, "");
 
 /** Two that are closer than this are one place: a station, its platforms and the shopping centre above */
 const SAME_PLACE = 500;
@@ -225,7 +229,7 @@ export class Places {
       return one({ ...(await this.signed(placeOf(hit), hit, language)), exact: true });
     }
 
-    const own = OWN.find((words) => words.includes(fold(said).replace(/^(my|the) /, "")));
+    const own = OWN.find((words) => words.includes(withoutMy(said)));
     if (own) {
       const names = this.store.places().map((p) => p.name);
       throw new NotFound(`No place is saved for "${said}"${names.length ? `. Saved: ${names.join(", ")}` : ""}. Ask the person for the address, or tell them that they can save the place on this server's own page: use hsl_settings.`);
@@ -255,12 +259,13 @@ export class Places {
   }
 
   private saved(said: string) {
-    const [places, wanted] = [this.store.places(), fold(said).replace(/^my /, "")];
-    const exact = places.find((p) => fold(p.name) === wanted);
-    if (exact) return exact;
-    const words = OWN.find((w) => w.includes(wanted));
-    const same = words ? places.filter((p) => words.includes(fold(p.name))) : [];
-    return same.length === 1 ? same[0] : undefined;
+    const [places, wanted] = [this.store.places(), withoutMy(said)];
+    const words = OWN.find((w) => w.includes(wanted)) ?? [];
+    // By its whole name first: "My gym" and "Gym" can be two places
+    const fits = [(name: string) => nameKey(name) === nameKey(said), (name: string) => fold(name) === wanted, (name: string) => withoutMy(name) === wanted, (name: string) => words.includes(withoutMy(name))];
+    // Of a name that's a sign only, nothing is left to compare in another way
+    const same = (wanted ? fits : fits.slice(0, 1)).map((is) => places.filter((p) => is(p.name))).find((all) => all.length);
+    return same?.length === 1 ? same[0] : undefined;
   }
 
   private async hits(asked: Asked, language: Language): Promise<Hit[]> {

@@ -126,6 +126,21 @@ test("saved places go by the person's name, in any of three languages, and nobod
   expect(fake.heard).toHaveLength(0);
 });
 
+test("a saved place is found by the name it was given, with or without 'my' and 'the'", async () => {
+  const { find, refusal, store, fake } = await finder();
+  const save = (name: string) => store.addPlace({ name, address: "Runeberginkatu 50, Helsinki", lat: 60.1804, lon: 24.9218 });
+  save("My gym");
+  save("Work");
+  for (const said of ["My gym", "my gym", "gym", "the gym"]) expect(await find(said), said).toMatchObject({ is: "My gym", kind: "saved" });
+  for (const said of ["the office", "the Work", "my work"]) expect(await find(said), said).toMatchObject({ is: "Work", kind: "saved" });
+  // Two places: each by its own name
+  save("Gym");
+  expect(await find("My gym")).toMatchObject({ is: "My gym" });
+  expect(await find("gym")).toMatchObject({ is: "Gym" });
+  expect(await refusal("home")).toContain("Saved: My gym, Work, Gym");
+  expect(fake.heard).toHaveLength(0);
+});
+
 test("the same name again within a day asks nobody", async () => {
   const { find, fake, time } = await finder();
   await find("Kamppi");
