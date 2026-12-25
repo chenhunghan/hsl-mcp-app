@@ -87,7 +87,7 @@ export function readWhen(text: string, now: number, what: "leave" | "arrive"): W
       const at = date + clockMs - 120 * MINUTE;
       return { at, note: `${hours}:${minutes} doesn't exist on ${dayOf(at)}: clocks go forward. ${clock(at)} was used.` };
     }
-    const isSecond = second !== undefined && first < now - JUST;
+    const isSecond = second !== undefined && first < now - (what === "leave" ? JUST : 0);
     return { at: isSecond ? second : first, ...(second !== undefined && { note: `${hours}:${minutes} comes twice on ${dayOf(first)}: clocks go back. The ${isSecond ? "second" : "first"} one was used.` }) };
   };
   const isJustPast = (at: number) => what === "leave" && at < now && at >= now - JUST;

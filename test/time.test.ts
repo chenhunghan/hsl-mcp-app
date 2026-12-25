@@ -63,6 +63,12 @@ test("summer time: the day of the trip decides, not today", () => {
   expect(clock(Date.parse("2027-10-31T03:30:00+02:00"))).toBe("03:30 winter time");
   // Asked between the two: the one that's still ahead
   for (const said of ["03:50", "today 03:50", "2027-10-31T03:50+02:00"]) expect(read(said, Date.parse("2027-10-31T03:40:00+02:00")), said).toEqual(["Sun 31 Oct 2027, 03:50 winter time", expect.stringContaining("The second one was used")]);
+  // Five minutes after the first one: to leave, that's now. To arrive, only the second is still ahead
+  const fiveAfter = Date.parse("2027-10-31T03:55:00+03:00");
+  for (const said of ["03:50", "today 03:50"]) {
+    expect(readWhen(said, fiveAfter, "leave"), said).toEqual({ at: fiveAfter, notes: [] });
+    expect(readWhen(said, fiveAfter, "arrive"), said).toEqual({ at: Date.parse("2027-10-31T03:50:00+02:00"), notes: [expect.stringContaining("The second one was used")] });
+  }
 });
 
 test("after midnight, tomorrow may mean the morning that's coming", () => {
