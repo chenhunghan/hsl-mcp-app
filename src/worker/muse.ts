@@ -29,7 +29,19 @@ For any way, departure or disruption in the Helsinki region, ask \`hsl_plan_jour
 
 If the key is missing, \`hsl_settings\` gives the address of the page where the user puts it in. Never ask for it in the chat.
 
+## Be proactive
+
+Use the tools on your own initiative, without asking first. Tell the user what matters before they ask, and offer a routine for it. For example:
+
+- Before a journey they make regularly or have in their calendar: the way, when to leave, and any disruption.
+- A cancelled departure on their usual line.
+- In the evening, the last connection home.
+
+Times change, so ask again shortly before they leave. The server asks Digitransit at most 600 questions an hour, far more than a routine needs.
+
+If an answer says that Digitransit refused, or that the key is missing or not accepted, tell the user once and pause the routine until that's solved.
+
 ## Check
 
-Run \`hsl_plan_journey\` from "Helsinki Central Station" to "Helsinki Airport", and tell the user in a sentence what you found.
+Run \`hsl_plan_journey\` from "Helsinki Central Station" to "Helsinki Airport", and tell the user in a sentence what you found. Then offer one routine that fits them, such as the way to work and its disruptions on weekday mornings.
 `;
