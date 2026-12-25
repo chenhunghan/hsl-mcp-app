@@ -3,7 +3,7 @@ import { Digitransit, type Language, NoKey, Refused } from "./digitransit/client
 import { searchStops } from "./digitransit/geocoding.js";
 import { HELLO } from "./digitransit/queries.js";
 import type { Send } from "./digitransit/send.js";
-import type { Places } from "./places.js";
+import { nameKey, type Places } from "./places.js";
 import type { NewPlace, Store } from "./store.js";
 import { NotFound, Outside, Tell } from "./tell.js";
 
@@ -27,7 +27,8 @@ export interface Keeper {
   look(name: string, address: string, language: Language): Promise<Found>;
   /** False when there's no room for another */
   save(place: NewPlace): Promise<boolean>;
-  remove(n: number): Promise<void>;
+  /** With its name: a page that was left open can have a number that's another place's by now */
+  remove(n: number, name: string): Promise<void>;
   forgetAll(): Promise<void>;
 }
 
@@ -78,8 +79,8 @@ export class Keeping implements Keeper {
   async save(place: NewPlace): Promise<boolean> {
     return this.store.addPlace(place);
   }
-  async remove(n: number): Promise<void> {
-    this.store.removePlace(n);
+  async remove(n: number, name: string): Promise<void> {
+    if (this.store.places().some((p) => p.n === n && nameKey(p.name) === nameKey(name))) this.store.removePlace(n);
   }
   async forgetAll(): Promise<void> {
     this.store.forgetAll();

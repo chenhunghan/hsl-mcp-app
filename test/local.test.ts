@@ -71,6 +71,33 @@ test("a key that's good for only one of the two interfaces isn't kept", async ()
   expect(store.key()).toBe(KEY);
 });
 
+test("a page that was left open deletes no other place than the one it names", async () => {
+  const { store, url, origin } = await pages();
+  const get = async (query: string) => (await fetch(`${url}&${query}`)).text();
+  const send = (form: Record<string, string>) => fetch(url, { method: "POST", body: new URLSearchParams(form), headers: { Origin: origin } });
+  const names = () => store.places().map((p) => p.name);
+  const save = (name: string) => send({ action: "save", name, address: "Mannerheimintie 10, Helsinki", lat: "60.1676", lon: "24.9414" });
+  /** What the button on a place's page sends */
+  const button = async (n: number) => {
+    const form = (await get(`show=places&n=${n}`)).match(/<form[^]*?<\/form>/g)!.find((f) => f.includes('value="remove"'))!;
+    return Object.fromEntries([...form.matchAll(/name="([^"]+)" value="([^"]*)"/g)].map(([, name, value]) => [name!, value!]));
+  };
+  await save("Home");
+  const { n } = store.places()[0]!;
+  const old = await button(n);
+  await send(old);
+  expect(names()).toEqual([]);
+  // It gets the number that Home had
+  await save("Mum");
+  expect(store.places()).toMatchObject([{ n, name: "Mum" }]);
+  await send(old);
+  // From a page of the version before, which sent only the number
+  await send({ action: "remove", n: String(n) });
+  expect(names()).toEqual(["Mum"]);
+  await send(await button(n));
+  expect(names()).toEqual([]);
+});
+
 test("tells the assistant that a page has opened, and keeps one address for the same page", async () => {
   const { local, opened, url } = await pages();
   const said = await local.tell("key");

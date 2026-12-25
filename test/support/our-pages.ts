@@ -49,7 +49,8 @@ export async function everyPage(language: Language, { fake, get, send, see }: Pa
   const n = /show=places&#38;n=(\d+)/.exec(all)?.[1] ?? "";
   await see(get(`show=places&n=${n}`), home);
   await see(get("show=places&n=99"), w.yourPlaces);
-  await see(send({ action: "remove", n }), w.yourPlaces);
+  const left = await see(send({ action: "remove", n, name: home }), w.yourPlaces);
+  if (left.split('class="pick"').length !== 2) throw new Error("One of the two places was deleted");
 
   // The key was taken back at Digitransit
   fake.key = "f".repeat(32);
