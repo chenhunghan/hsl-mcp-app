@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.4.1...hsl-mcp-app-v0.4.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **muse:** leave the list of tools to the server ([#15](https://github.com/chenhunghan/hsl-mcp-app/issues/15)) ([3e8aae1](https://github.com/chenhunghan/hsl-mcp-app/commit/3e8aae1b325b11e2b47a87990f773dfec428a85f))
+
 ## [0.4.1](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.4.0...hsl-mcp-app-v0.4.1) (2026-12-25)
 
 
