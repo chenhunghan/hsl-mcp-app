@@ -23,11 +23,11 @@ Then give the user the sign-in link. They enter the PIN of their server on its o
 
 ## Use it
 
-Allow all its tools: they only read.
+Ask the server for its tools: this file doesn't name them, because updates add and change them. Each tool's description and annotations say what it does and whether it only reads.
 
-For any way, departure or disruption in the Helsinki region, ask \`hsl_plan_journey\`, \`hsl_departures\` or \`hsl_disruptions\` each time, also when you think you know the answer. Pass on lines, directions, stops and times exactly as they come.
+For any way, departure or disruption in the Helsinki region, ask the server each time, also when you think you know the answer. Pass on lines, directions, stops and times exactly as they come.
 
-If the key is missing, \`hsl_settings\` gives the address of the page where the user puts it in. Never ask for it in the chat.
+If the key is missing, the server gives the address of the page where the user puts it in. Never ask for it in the chat.
 
 ## Be proactive
 
@@ -43,5 +43,5 @@ If an answer says that Digitransit refused, or that the key is missing or not ac
 
 ## Check
 
-Run \`hsl_plan_journey\` from "Helsinki Central Station" to "Helsinki Airport", and tell the user in a sentence what you found. Then offer one routine that fits them, such as the way to work and its disruptions on weekday mornings.
+Look up the way from "Helsinki Central Station" to "Helsinki Airport", and tell the user in a sentence what you found. Then offer one routine that fits them, such as the way to work and its disruptions on weekday mornings.
 `;
