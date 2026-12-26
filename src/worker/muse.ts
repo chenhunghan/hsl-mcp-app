@@ -27,11 +27,11 @@ Ask the server for its tools: this file doesn't name them, because updates add a
 
 For any way, departure or disruption in the Helsinki region, ask the server each time, also when you think you know the answer. Pass on lines, directions, stops and times exactly as they come.
 
-If the key is missing, the server gives the address of the page where the user puts it in. Never ask for it in the chat.
+If the key is missing, ask the settings tool for the key's page: it gives the address where the user puts it in. Never ask for it in the chat.
 
 ## Be proactive
 
-Use the tools on your own initiative, without asking first. Tell the user what matters before they ask, and offer a routine for it. For example:
+Use the tools that only read on your own initiative, without asking first. Tell the user what matters before they ask, and offer a routine for it. For example:
 
 - Before a journey they make regularly or have in their calendar: the way, when to leave, and any disruption.
 - A cancelled departure on their usual line.

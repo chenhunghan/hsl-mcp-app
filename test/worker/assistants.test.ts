@@ -152,6 +152,8 @@ describe("the same as on a person's own computer", () => {
     // The server gives the list of tools: one in the guide misses what an update adds, and so does an allow-list
     expect(tools.filter(({ name }) => guide.includes(name))).toEqual([]);
     expect(guide).not.toMatch(/allow-?list|\ballow\s+(?:these|it|them|all|the)\b|allowed for good/i);
+    expect(guide).toMatch(/the tools that only read on your own initiative/);
+    expect(guide).toMatch(/ask the settings tool for the key's page/);
     expect(guide).toMatch(/pause the routine/);
     expect(guide.split("## Check")[1]).toMatch(/offer .*routine/);
   });
