@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.3](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.4.2...hsl-mcp-app-v0.4.3) (2026-12-27)
+
+
+### Bug Fixes
+
+* the function that sends requests is given back when an answer ends ([#17](https://github.com/chenhunghan/hsl-mcp-app/issues/17)) ([cb1e51f](https://github.com/chenhunghan/hsl-mcp-app/commit/cb1e51ff1d54d9c8427870258e4d494c99633530))
+
 ## [0.4.2](https://github.com/chenhunghan/hsl-mcp-app/compare/hsl-mcp-app-v0.4.1...hsl-mcp-app-v0.4.2) (2026-12-26)
 
 
