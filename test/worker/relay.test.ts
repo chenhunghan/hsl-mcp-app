@@ -43,12 +43,17 @@ describe("on the built server", () => {
     expect(new Set(ways(at))).toEqual(new Set(["handler"]));
   });
 
-  test.each(["auto", "legacy"] as const)("an assistant that hangs up doesn't make Digitransit asked for the same twice (%s)", async (mode) => {
+  test.each([
+    ["the first place", "auto", (h: Heard) => h.name !== "HslMcpPlan"],
+    ["the first place", "legacy", (h: Heard) => h.name !== "HslMcpPlan"],
+    ["the journeys", "auto", (h: Heard) => h.name === "HslMcpPlan"],
+    ["the journeys", "legacy", (h: Heard) => h.name === "HslMcpPlan"],
+  ] as const)("an assistant that hangs up while %s is looked up doesn't make Digitransit asked for the same twice, or from the object (%s)", async (_, mode, fits) => {
     const at = await server({ lasts: Infinity });
     await at.putInKey();
     const { access_token } = await at.connect();
     const question = { name: "hsl_plan_journey", arguments: { from: "Kamppi", to: "Aalto University", leave_at: "tomorrow 08:30" } };
-    const { go, holds } = held(at, (h) => h.name === "HslMcpPlan");
+    const { go, holds } = held(at, fits);
     const client = new Client({ name: "test", version: "1" }, { versionNegotiation: { mode } });
     let gone: Promise<void> | undefined;
     const send: typeof fetch = async (url, init) => {
@@ -137,19 +142,21 @@ describe("on the built server", () => {
 /** As Cloudflare gives it to the object */
 function given(send: Relay) {
   const letGo = vi.fn();
-  return { letGo, relay: Object.assign(send, { dup: () => Object.assign((...r: Parameters<Relay>) => send(...r), { [Symbol.dispose]: letGo }) }) as Relay };
+  const first = vi.fn();
+  const one = (dispose: () => void) => Object.assign((...r: Parameters<Relay>) => send(...r), { [Symbol.dispose]: dispose });
+  return { letGo, first, relay: Object.assign(one(first), { dup: () => one(letGo) }) as Relay };
 }
 
 describe("the relay", () => {
   test("is each caller's own, also when one waits for its turn", async () => {
     let last: Promise<unknown> = Promise.resolve();
     const inTurn = <T>(run: () => Promise<T>) => (last = last.then(run)) as Promise<T>;
-    const by = (name: string) => through(async () => answered(name), () => inTurn(async () => (await ask()).body));
+    const by = (name: string) => through(given(async () => answered(name)).relay, () => inTurn(async () => (await ask()).body));
     expect(await Promise.all([by("one"), by("two")])).toEqual(["one", "two"]);
   });
 
   test("is kept until a streamed answer has ended, and then given back", async () => {
-    const { relay, letGo } = given(async () => answered("late"));
+    const { relay, letGo, first } = given(async () => answered("late"));
     let go = () => {};
     const held = new Promise<void>((resolve) => (go = resolve));
     const answer = await throughStream(relay, async () => {
@@ -164,22 +171,66 @@ describe("the relay", () => {
       return new Response(readable, { status: 201, headers: { "X-A": "b" } });
     });
     expect([answer.status, answer.headers.get("X-A")]).toEqual([201, "b"]);
+    expect(first).toHaveBeenCalledOnce();
     expect(letGo).not.toHaveBeenCalled();
     go();
     expect(await answer.text()).toBe("late");
     expect(letGo).toHaveBeenCalledOnce();
 
-    const other = given(async () => undefined);
-    await throughStream(other.relay, async () => new Response(null, { status: 202 }));
-    await expect(throughStream(other.relay, () => Promise.reject(new Error("no")))).rejects.toThrow("no");
-    expect(other.letGo).toHaveBeenCalledTimes(2);
+    expect(first).toHaveBeenCalledOnce();
+  });
+
+  test.each<[string, (relay: Relay) => Promise<unknown>]>([
+    ["an answer without a body", (relay) => throughStream(relay, async () => new Response(null, { status: 202 }))],
+    ["an error", (relay) => expect(throughStream(relay, () => Promise.reject(new Error("no")))).rejects.toThrow("no")],
+    ["an answer that breaks off", async (relay) => expect((await throughStream(relay, async () => new Response(new ReadableStream({ pull: (c) => c.error(new Error("no")) })))).text()).rejects.toThrow("no")],
+    ["a page's answer", (relay) => through(relay, async () => "works")],
+    ["a page's error", (relay) => expect(through(relay, () => Promise.reject(new Error("no")))).rejects.toThrow("no")],
+  ])("is given back once after %s", async (_, run) => {
+    const { relay, letGo, first } = given(async () => undefined);
+    await run(relay);
+    expect(first).toHaveBeenCalledOnce();
+    expect(letGo).toHaveBeenCalledOnce();
+  });
+
+  test.each([false, true])("is given back once when the assistant hangs up, before Cloudflare ends the handler (after its first bytes: %s)", async (begun) => {
+    vi.useFakeTimers();
+    const { relay, letGo, first } = given(async () => undefined);
+    const answer = await throughStream(relay, async () => new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(3)) })));
+    const reader = answer.body!.getReader();
+    if (begun) await reader.read();
+    await reader.cancel();
+    expect(first).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(letGo).toHaveBeenCalledOnce();
+  });
+
+  test("is kept after the assistant hung up for the rest of the work, and until what's on its way is there", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => new Response("from the object"));
+    let arrive = () => {};
+    const { relay, letGo } = given(() => new Promise((resolve) => (arrive = () => resolve(answered("from the handler")))));
+    let work: Promise<string[]> | undefined;
+    const answer = await throughStream(relay, async () => {
+      work = (async () => [(await ask()).body, (await ask()).body, (await ask()).body])();
+      return new Response(new ReadableStream({ start: (c) => c.enqueue(new Uint8Array(3)) }));
+    });
+    await answer.body!.cancel();
+    await vi.advanceTimersByTimeAsync(15_000);
+    arrive();
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(letGo).not.toHaveBeenCalled();
+    arrive();
+    // The next one has no handler any more
+    expect(await work).toEqual(["from the handler", "from the handler", "from the object"]);
+    expect(letGo).toHaveBeenCalledOnce();
   });
 
   test("what's sent once more counts, and the limit holds for it too", async () => {
     const direct = vi.fn(async () => Response.json({ features: [] }));
     vi.stubGlobal("fetch", direct);
     const client = new Digitransit({ key: () => KEY, refusal: () => undefined, setRefusal: () => undefined, whole: (work) => work() }, relayed, { gapMs: 0 });
-    const ask = (relay: Relay) => through(relay, () => client.geocode("search", {}, z.object({ features: z.array(z.unknown()) })));
+    const ask = (relay: Relay) => through(given(relay).relay, () => client.geocode("search", {}, z.object({ features: z.array(z.unknown()) })));
     const lost = () => ask(() => Promise.reject(new Error("The handler is gone")));
     await lost();
     // Of 600 in an hour, two are gone by now
@@ -192,14 +243,14 @@ describe("the relay", () => {
   test("no answer from Digitransit is that, and no reason to ask again", async () => {
     const direct = vi.fn();
     vi.stubGlobal("fetch", direct);
-    await expect(through(async () => undefined, () => ask())).rejects.toBeInstanceOf(NoAnswer);
+    await expect(through(given(async () => undefined).relay, () => ask())).rejects.toBeInstanceOf(NoAnswer);
     expect(direct).not.toHaveBeenCalled();
   });
 
   test("a handler that's gone isn't asked again, or every request after it would count twice", async () => {
     vi.stubGlobal("fetch", async () => new Response("from the object"));
     const gone = vi.fn(() => Promise.reject(new Error("The handler is gone")));
-    await through(gone, async () => {
+    await through(given(gone).relay, async () => {
       await ask();
       await ask();
     });
@@ -210,7 +261,7 @@ describe("the relay", () => {
     vi.useFakeTimers();
     vi.stubGlobal("fetch", async () => new Response("from the object"));
     const lost = vi.fn(() => new Promise<never>(() => undefined));
-    const said = through(lost, async () => {
+    const said = through(given(lost).relay, async () => {
       const first = await ask().catch((err: unknown) => err);
       expect(first).toBeInstanceOf(NoAnswer);
       return (await ask()).body;
